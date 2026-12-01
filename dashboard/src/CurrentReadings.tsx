@@ -1,0 +1,176 @@
+import type { CurrentSummary, Station } from "./types";
+import { formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
+import { sourceLabel } from "./source";
+
+interface CurrentReadingsProps {
+  stations: Station[];
+  summaries: CurrentSummary[];
+  loading: boolean;
+  error: string | null;
+}
+
+const METRICS = [
+  { key: "temperature", label: "Temperature", unit: "°C", decimals: 1 },
+  { key: "humidity", label: "Humidity", unit: "%", decimals: 0 },
+  { key: "pressure", label: "Pressure", unit: "hPa", decimals: 1 },
+  { key: "solar_radiation", label: "Solar radiation", unit: "W/m²", decimals: 0 },
+  { key: "wind_speed", label: "Wind speed", unit: "km/h", decimals: 1 },
+  { key: "wind_gust", label: "Wind gust", unit: "km/h", decimals: 1 },
+  { key: "wind_direction", label: "Wind direction", unit: "", decimals: 0 },
+  { key: "precipitation_rate", label: "Precipitation rate", unit: "mm/h", decimals: 1 },
+  { key: "precipitation_total", label: "Precipitation", unit: "mm", decimals: 1 },
+  { key: "uv_index", label: "UV index", unit: "", decimals: 1 },
+] as const;
+
+function formatObservedAt(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatMetric(key: typeof METRICS[number]["key"], value: number, decimals: number, unit: string): string {
+  if (key === "wind_direction") return formatWindDirection(value);
+  return `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+}
+
+export default function CurrentReadings({ stations, summaries, loading, error }: CurrentReadingsProps) {
+  const summaryByStation = new Map(summaries.map((summary) => [summary.location_id, summary]));
+  const entries = stations.map((station) => ({
+    id: station.id,
+    name: station.name,
+    sourceId: station.source_id,
+    stale: station.stale === true,
+    lastObservedAt: station.last_observed_at ?? null,
+    summary: summaryByStation.get(station.id) ?? null,
+  }));
+
+  // Keep any summary whose station is not present in the station-status response.
+  for (const summary of summaries) {
+    if (!entries.some((entry) => entry.id === summary.location_id)) {
+      entries.push({
+        id: summary.location_id,
+        name: summary.station_name,
+        sourceId: summary.source_id,
+        stale: false,
+        lastObservedAt: summary.observed_at,
+        summary,
+      });
+    }
+  }
+
+  const groups = new Map<string, typeof entries>();
+  for (const entry of entries) {
+    const group = groups.get(entry.sourceId) ?? [];
+    group.push(entry);
+    groups.set(entry.sourceId, group);
+  }
+
+  const sharedTimestamp = getSharedObservedAt(summaries);
+
+  return (
+    <section className="current-readings-section" aria-label="Latest readings">
+      <div className="section-heading current-readings-heading">
+        <div>
+          <h2>Latest readings</h2>
+          <p className="current-readings-description">
+            The latest saved observation for each source and station. Values are kept separate by source.
+          </p>
+        </div>
+        {sharedTimestamp ? (
+          <span className="section-updated">All observations: {formatObservedAt(sharedTimestamp)}</span>
+        ) : summaries.length > 0 ? (
+          <span className="section-updated">Observation time is shown on each station</span>
+        ) : null}
+      </div>
+
+      {error && <p className="current-error">{error}</p>}
+      {loading && <p className="empty-current">Loading latest observations…</p>}
+      {!loading && !error && summaries.length === 0 && (
+        <p className="empty-current">No observations have been received yet.</p>
+      )}
+
+      <div className="current-reading-groups">
+        {Array.from(groups, ([sourceId, sourceEntries]) => (
+          <section className="current-source-group" key={sourceId} aria-label={sourceLabel(sourceId)}>
+            <header className="current-source-heading">
+              <h3>{sourceLabel(sourceId)}</h3>
+              <span>{sourceEntries.length} {sourceEntries.length === 1 ? "station" : "stations"}</span>
+            </header>
+            <div className="current-station-grid">
+              {sourceEntries.map((station) => {
+                const summary = station.summary;
+                const metrics = summary
+                  ? METRICS.flatMap((metric) => {
+                      const raw = summary[metric.key];
+                      return typeof raw === "number" && Number.isFinite(raw)
+                        ? [{ ...metric, value: raw }]
+                        : [];
+                    })
+                  : [];
+                const insights = summary ? getCurrentInsights(summary) : [];
+
+                return (
+                  <article className={`current-reading-card${station.stale ? " is-stale" : ""}`} key={station.id}>
+                    <header className="current-reading-card-header">
+                      <div>
+                        <h4>{station.name}</h4>
+                        <span className="current-reading-source">{sourceLabel(station.sourceId)}</span>
+                      </div>
+                      {summary ? (
+                        <span className={`current-reading-status${station.stale ? " is-stale" : " is-fresh"}`}>
+                          {station.stale ? "Stale data" : "Latest data"}
+                        </span>
+                      ) : (
+                        <span className="current-reading-status is-empty">No data</span>
+                      )}
+                    </header>
+
+                    {summary ? (
+                      <>
+                        {!sharedTimestamp && (
+                          <p className="current-reading-time">
+                            Observed: {formatObservedAt(summary.observed_at)}
+                          </p>
+                        )}
+                        {insights.length > 0 && (
+                          <div className="current-reading-insights" aria-label="Reading summary">
+                            {insights.map((insight) => <span key={insight}>{insight}</span>)}
+                          </div>
+                        )}
+                        {metrics.length > 0 ? (
+                          <dl className="current-reading-metrics">
+                            {metrics.map((metric) => (
+                              <div className="current-reading-metric" key={metric.key}>
+                                <dt>{metric.label}</dt>
+                                <dd>{formatMetric(metric.key, metric.value, metric.decimals, metric.unit)}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        ) : (
+                          <p className="current-reading-empty">The latest record contains no supported variables.</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="current-reading-empty">
+                        {station.lastObservedAt
+                          ? `Latest record: ${formatObservedAt(station.lastObservedAt)} · values unavailable`
+                          : "No observation has been received for this station."}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </section>
+  );
+}
