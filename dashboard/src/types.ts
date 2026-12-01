@@ -2,6 +2,8 @@ export interface Station {
   id: string;
   source_id: string;
   name: string;
+  last_observed_at?: string | null;
+  stale?: boolean;
 }
 
 /** Latest collected observation for a station, returned by /api/summary. */
