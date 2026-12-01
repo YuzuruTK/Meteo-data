@@ -30,6 +30,8 @@ const HOURLY_VARIABLES = [
   "surface_pressure",
   "wind_speed_10m",
   "wind_direction_10m",
+  "wind_gusts_10m",
+  "uv_index",
 ].join(",");
 
 function buildUrl(latitude: number, longitude: number): string {
@@ -68,6 +70,8 @@ export function mapOpenMeteoResponse(raw: OpenMeteoResponse): ForecastResponse {
       surfacePressure: numberOrUndefined(hours.surface_pressure?.[i]),
       windSpeed: numberOrUndefined(hours.wind_speed_10m?.[i]),
       windDirection: numberOrUndefined(hours.wind_direction_10m?.[i]),
+      windGust: numberOrUndefined(hours.wind_gusts_10m?.[i]),
+      uvIndex: numberOrUndefined(hours.uv_index?.[i]),
     });
   }
 

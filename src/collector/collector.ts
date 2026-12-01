@@ -11,7 +11,6 @@ import { upsertLocation } from "../db/locations";
 import { insertObservation } from "../db/observations";
 import { upsertLatestObservation } from "../db/latest";
 import { createRun, finishRun, logRequest } from "../db/runs";
-import { updateDashboardSummary } from "../dashboard/summary";
 import {
   rollupObservations,
   updateDailyRow,
@@ -265,7 +264,11 @@ async function collectOne(
 
   // 5. Upsert location metadata (enrich only where config lacks coords).
   try {
-    const externalId = String(location[source.request.location_param ?? "id"] ?? location.id);
+    const externalId = String(
+      (source.request.location_param
+        ? location[source.request.location_param]
+        : location.external_id) ?? location.id,
+    );
     await upsertLocation(env.DB, {
       id: location.id,
       sourceId: source.id,
@@ -285,20 +288,8 @@ async function collectOne(
     const finishedAt = new Date().toISOString();
     const responseTimeMs = Date.now() - start;
 
-    // Maintain the precomputed dashboard summary so the dashboard can serve
-    // latest readings without scanning raw observations.
-    try {
-      await updateDashboardSummary(env.DB, observation, location.name, finishedAt);
-    } catch (summaryErr) {
-      // Summary update is best-effort; a failure here must not fail the
-      // collection run.
-      console.warn(
-        `[collector] ${source.id} / ${location.id}: dashboard summary update failed: ${errMessage(summaryErr)}`,
-      );
-    }
-
-    // Maintain the materialized latest-state table used by the rain alert
-    // pipeline, so alert evaluation never scans the historical table.
+    // Maintain the complete current-state table used by the dashboard,
+    // effective values, station health and alert pipeline.
     try {
       await upsertLatestObservation(env.DB, observation);
     } catch (latestErr) {

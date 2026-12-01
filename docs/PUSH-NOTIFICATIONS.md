@@ -1,19 +1,23 @@
-# Anonymous push notifications (rain alerts)
+# Anonymous push notifications (weather alerts)
 
-This project supports anonymous **Web Push** notifications so visitors can subscribe to rain alerts without creating an account. When rain *starts* at a monitored station, subscribers receive a browser notification. Continuous rain does **not** generate repeated alerts.
+This project supports anonymous **Web Push** notifications so visitors can subscribe to weather alerts without creating an account. Subscribers receive alerts for significant Open-Meteo forecast conditions and sustained collection failures affecting sources or stations.
 
 ## How it works
 
-1. The dashboard shows a **🔔 Rain Alerts** card. Clicking **Subscribe** requests browser notification permission, registers the Service Worker, creates a push subscription, and stores it on the backend (`POST /api/push-subscribe`).
+1. The dashboard shows a **🔔 Weather Alerts** card. Clicking **Subscribe** requests browser notification permission, registers the Service Worker, creates a push subscription, and stores it on the backend (`POST /api/push-subscribe`).
 2. No account is needed — the subscription is identified solely by its push endpoint URL.
-3. On every scheduled collection, the Worker queries the latest precipitation rate per station and compares it with the persisted previous state (`weather_alert_state`).
-4. Only when a station transitions from **dry → raining** does the Worker send a push to all subscribers (`POST` to each push service with VAPID auth).
+3. On every five-minute collection cycle, the Worker checks source/station request health. Three consecutive failed cycles trigger an outage alert; recovery is announced once.
+4. The Worker evaluates the next 24 hours of Open-Meteo forecast data for low temperature, sharp temperature variation, rain probability, strong wind, wind gusts, high UV and heavy precipitation. Persistent state prevents repeated notifications for the same event.
 5. Subscriptions that return **404/410** (expired/gone) are automatically deleted from D1 to prevent database growth.
 
-## New database tables (`migrations/0002_push_subscriptions.sql`)
+## New database tables (`migrations/0002_push_subscriptions.sql
+migrations/0006_forecast_alert_state.sql
+migrations/0012_operational_alert_state.sql`)
 
 - `push_subscriptions` — `endpoint` (PK), `p256dh`, `auth`, `created_at`.
-- `weather_alert_state` — `station_id` (PK), `raining`, `updated_at` (dedupe state).
+- `weather_alert_state` — legacy rain-transition state retained for compatibility.
+- `weather_forecast_alert_state` — one deduplication row per forecast alert category.
+- `operational_alert_state` — source/station consecutive failures and online/offline state.
 
 ## Endpoints
 
@@ -65,7 +69,7 @@ src/push/
 dashboard/
   public/sw.js      Service Worker (push + notification click)
   src/push.ts       client-side subscribe/unsubscribe helpers
-  src/NotificationSettings.tsx  "Rain Alerts" UI card
+  src/NotificationSettings.tsx  "Weather Alerts" UI card
 migrations/0002_push_subscriptions.sql
 ```
 
@@ -73,7 +77,7 @@ migrations/0002_push_subscriptions.sql
 
 - **Localhost**: push requires a secure context. Use `https://localhost` or Wrangler's dev preview URL. Push *delivery* to a real push service needs the deployed origin, but the subscribe flow and UI can be tested locally.
 - **Android Chrome**: Open the deployed URL, allow notifications, tap **Subscribe**, then add the site to the home screen (PWA). Rain-start notifications will appear even when the site is closed.
-- Notifications appear with the **🌦️ / 🌧️ / ⛈️** intensity prefix based on precipitation rate.
+- Notifications identify the affected forecast metric or source/station and include recovery messages when collection resumes.
 
 ## Android troubleshooting ("Registration failed - push service error")
 

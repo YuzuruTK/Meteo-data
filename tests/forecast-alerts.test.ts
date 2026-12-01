@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { D1Database } from "@cloudflare/workers-types";
 import type { ForecastHourly } from "../src/forecast/types";
 import {
   DEFAULT_FORECAST_ALERT_CONFIG,
   evaluateForecastAlerts,
   findRainAlert,
+  findMetricAlerts,
   findTemperatureAlerts,
   getForecastAlertConfig,
   runForecastAlerts,
@@ -12,6 +13,10 @@ import {
 import { sendNotification } from "web-push-neo";
 
 vi.mock("web-push-neo", () => ({ sendNotification: vi.fn().mockResolvedValue(undefined) }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 type State = { event_key: string; event_time: string; fingerprint: string };
 
@@ -77,6 +82,14 @@ describe("forecast alert evaluation", () => {
     expect(alerts.some((alert) => alert.type === "temperature-variation")).toBe(true);
   });
 
+  it("alerts on high wind, gusts, UV and heavy precipitation", () => {
+    const forecast = [
+      { ...hour(1, 20), windSpeed: 60, windGust: 80, uvIndex: 9, precipitation: 14 },
+    ];
+    const alerts = findMetricAlerts(forecast, DEFAULT_FORECAST_ALERT_CONFIG, NOW);
+    expect(alerts.map((alert) => alert.type)).toEqual(expect.arrayContaining(["high-wind", "high-wind-gust", "high-uv", "heavy-precipitation"]));
+  });
+
   it("finds the first future rain window and includes probability", () => {
     const hours = [hour(1, 20, 30, 0.2), hour(2, 21, 75, 0.4), hour(3, 22, 90, 1)];
     const alert = findRainAlert(hours, DEFAULT_FORECAST_ALERT_CONFIG, NOW);
@@ -97,8 +110,12 @@ describe("forecast alert evaluation", () => {
       FORECAST_RAIN_PROBABILITY_PERCENT: "80",
       FORECAST_RAIN_START_SHIFT_MINUTES: "30",
       FORECAST_ALERT_HORIZON_HOURS: "12",
+      FORECAST_HIGH_WIND_KMH: "55",
+      FORECAST_HIGH_WIND_GUST_KMH: "75",
+      FORECAST_HIGH_UV_INDEX: "9",
+      FORECAST_HEAVY_PRECIPITATION_MM: "12",
     });
-    expect(config).toEqual({ lowTemperatureC: 2, temperatureVariationC: 7, consecutiveTemperatureChangeC: 4, rainProbabilityPercent: 80, rainStartShiftMinutes: 30, horizonHours: 12 });
+    expect(config).toEqual({ lowTemperatureC: 2, temperatureVariationC: 7, consecutiveTemperatureChangeC: 4, rainProbabilityPercent: 80, rainStartShiftMinutes: 30, horizonHours: 12, highWindKmh: 55, highWindGustKmh: 75, highUvIndex: 9, heavyPrecipitationMm: 12 });
   });
 });
 

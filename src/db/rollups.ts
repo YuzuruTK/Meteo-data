@@ -121,6 +121,45 @@ const DAILY_MAX_COLUMNS = [
   "uv_index",
 ] as const;
 
+const ANALYTIC_PAIRS = [
+  { prefix: "solar_uv", x: "solar_radiation", y: "uv_index" },
+  { prefix: "solar_temperature", x: "solar_radiation", y: "temperature" },
+  { prefix: "solar_humidity", x: "solar_radiation", y: "humidity" },
+] as const;
+
+const METRIC_ANALYTIC_COLUMNS = [
+  "solar_radiation_count", "solar_radiation_sum",
+  "uv_index_count", "uv_index_sum",
+] as const;
+
+const PAIR_ANALYTIC_COLUMNS = ANALYTIC_PAIRS.flatMap(({ prefix }) => [
+  `${prefix}_count`, `${prefix}_x_sum`, `${prefix}_y_sum`,
+  `${prefix}_x2_sum`, `${prefix}_y2_sum`, `${prefix}_xy_sum`,
+]);
+
+const HOURLY_ANALYTIC_COLUMNS = [...METRIC_ANALYTIC_COLUMNS, ...PAIR_ANALYTIC_COLUMNS];
+const DAILY_ANALYTIC_COLUMNS = [...HOURLY_ANALYTIC_COLUMNS, "available_hour_count"];
+
+function rawAnalyticExpressions(): string[] {
+  return [
+    "COUNT(solar_radiation) AS solar_radiation_count",
+    "COALESCE(SUM(solar_radiation), 0) AS solar_radiation_sum",
+    "COUNT(uv_index) AS uv_index_count",
+    "COALESCE(SUM(uv_index), 0) AS uv_index_sum",
+    ...ANALYTIC_PAIRS.flatMap(({ prefix, x, y }) => {
+      const condition = `${x} IS NOT NULL AND ${y} IS NOT NULL`;
+      return [
+        `COUNT(CASE WHEN ${condition} THEN 1 END) AS ${prefix}_count`,
+        `COALESCE(SUM(CASE WHEN ${condition} THEN ${x} ELSE 0 END), 0) AS ${prefix}_x_sum`,
+        `COALESCE(SUM(CASE WHEN ${condition} THEN ${y} ELSE 0 END), 0) AS ${prefix}_y_sum`,
+        `COALESCE(SUM(CASE WHEN ${condition} THEN ${x} * ${x} ELSE 0 END), 0) AS ${prefix}_x2_sum`,
+        `COALESCE(SUM(CASE WHEN ${condition} THEN ${y} * ${y} ELSE 0 END), 0) AS ${prefix}_y2_sum`,
+        `COALESCE(SUM(CASE WHEN ${condition} THEN ${x} * ${y} ELSE 0 END), 0) AS ${prefix}_xy_sum`,
+      ];
+    }),
+  ];
+}
+
 function avgSql(col: string): string {
   return `AVG(${col}) AS ${col}_avg`;
 }
@@ -228,12 +267,14 @@ function hourlyUpsertStatement(whereClause: string): string {
     ...HOURLY_MAX_COLUMNS.map(maxSql),
     "SUM(precipitation_total) AS precipitation_total_sum",
     "COUNT(*) AS observation_count",
+    ...rawAnalyticExpressions(),
   ].join(",\n       ");
 
   const upsertSet = HOURLY_AVG_COLUMNS.map((c) => `${c}_avg = excluded.${c}_avg`)
     .concat(
       HOURLY_MIN_COLUMNS.map((c) => `${c}_min = excluded.${c}_min`),
       HOURLY_MAX_COLUMNS.map((c) => `${c}_max = excluded.${c}_max`),
+      HOURLY_ANALYTIC_COLUMNS.map((c) => `${c} = excluded.${c}`),
       [
         "precipitation_total_sum = excluded.precipitation_total_sum",
         "observation_count = excluded.observation_count",
@@ -246,7 +287,8 @@ function hourlyUpsertStatement(whereClause: string): string {
          ${HOURLY_AVG_COLUMNS.map((c) => `${c}_avg`).join(", ")},
          ${HOURLY_MIN_COLUMNS.map((c) => `${c}_min`).join(", ")},
          ${HOURLY_MAX_COLUMNS.map((c) => `${c}_max`).join(", ")},
-         precipitation_total_sum, observation_count
+         precipitation_total_sum, observation_count,
+         ${HOURLY_ANALYTIC_COLUMNS.join(", ")}
        )
        SELECT ${selectColumns}
        FROM weather_observations
@@ -273,6 +315,8 @@ function dailyFromHourlyStatement(whereClause: string): string {
     ...DAILY_MAX_COLUMNS.map((c) => `MAX(${c}_max) AS ${c}_max`),
     "SUM(precipitation_total_sum) AS precipitation_total_sum",
     "SUM(observation_count) AS observation_count",
+    ...HOURLY_ANALYTIC_COLUMNS.map((c) => `SUM(${c}) AS ${c}`),
+    "SUM(CASE WHEN observation_count > 0 THEN 1 ELSE 0 END) AS available_hour_count",
   ].join(",\n       ");
 
   return dailyUpsertStatement(
@@ -298,6 +342,8 @@ function dailyFromRawStatement(whereClause: string): string {
     ...DAILY_MAX_COLUMNS.map(maxSql),
     "SUM(precipitation_total) AS precipitation_total_sum",
     "COUNT(*) AS observation_count",
+    ...rawAnalyticExpressions(),
+    "COUNT(DISTINCT strftime('%Y-%m-%d %H', observed_at)) AS available_hour_count",
   ].join(",\n       ");
 
   return dailyUpsertStatement(
@@ -316,6 +362,7 @@ function dailyUpsertStatement(
     .concat(
       DAILY_MIN_COLUMNS.map((c) => `${c}_min = excluded.${c}_min`),
       DAILY_MAX_COLUMNS.map((c) => `${c}_max = excluded.${c}_max`),
+      DAILY_ANALYTIC_COLUMNS.map((c) => `${c} = excluded.${c}`),
       [
         "precipitation_total_sum = excluded.precipitation_total_sum",
         "observation_count = excluded.observation_count",
@@ -328,7 +375,8 @@ function dailyUpsertStatement(
          ${DAILY_AVG_COLUMNS.map((c) => `${c}_avg`).join(", ")},
          ${DAILY_MIN_COLUMNS.map((c) => `${c}_min`).join(", ")},
          ${DAILY_MAX_COLUMNS.map((c) => `${c}_max`).join(", ")},
-         precipitation_total_sum, observation_count
+         precipitation_total_sum, observation_count,
+         ${DAILY_ANALYTIC_COLUMNS.join(", ")}
        )
        SELECT ${selectColumns}
        ${fromClause}
@@ -431,6 +479,75 @@ export async function updateDailyRow(
       )
       .run();
   }
+
+  await updateDailyHourlyProfiles(db, locationId, day, startMs < retentionStartMs);
+}
+
+interface HourlyProfileSourceRow {
+  hour: string;
+  solar_count: number | null;
+  solar_sum: number | null;
+  uv_count: number | null;
+  uv_sum: number | null;
+}
+
+interface HourlyProfileBucket {
+  hour: number;
+  sum: number;
+  count: number;
+}
+
+/** Rebuild local-hour solar/UV profiles from a single indexed day. */
+async function updateDailyHourlyProfiles(
+  db: D1Database,
+  locationId: string,
+  day: string,
+  readRaw: boolean,
+): Promise<void> {
+  const nextDay = dayLabelOf(new Date(dayStartMs(day) + DAY_MS));
+  const query = readRaw
+    ? db.prepare(`
+        SELECT
+          strftime('%Y-%m-%d %H:00', observed_at) AS hour,
+          COUNT(solar_radiation) AS solar_count,
+          COALESCE(SUM(solar_radiation), 0) AS solar_sum,
+          COUNT(uv_index) AS uv_count,
+          COALESCE(SUM(uv_index), 0) AS uv_sum
+        FROM weather_observations
+        WHERE location_id = ? AND observed_at >= ? AND observed_at < ?
+        GROUP BY hour
+        ORDER BY hour
+      `).bind(locationId, new Date(dayStartMs(day)).toISOString(), new Date(dayStartMs(day) + DAY_MS).toISOString())
+    : db.prepare(`
+        SELECT hour, solar_radiation_count AS solar_count, solar_radiation_sum AS solar_sum,
+          uv_index_count AS uv_count, uv_index_sum AS uv_sum
+        FROM weather_observations_hourly
+        WHERE location_id = ? AND hour >= ? AND hour < ?
+        ORDER BY hour
+      `).bind(locationId, `${day} 00:00`, `${nextDay} 00:00`);
+  const rows = await query.all<HourlyProfileSourceRow>();
+  const solar: HourlyProfileBucket[] = Array.from({ length: 24 }, (_, hour) => ({ hour, sum: 0, count: 0 }));
+  const uv: HourlyProfileBucket[] = Array.from({ length: 24 }, (_, hour) => ({ hour, sum: 0, count: 0 }));
+  const localHourFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23",
+  });
+
+  for (const row of rows.results ?? []) {
+    const timestamp = Date.parse(`${row.hour.replace(" ", "T")}:00Z`);
+    if (!Number.isFinite(timestamp)) continue;
+    const localHour = Number(localHourFormatter.format(new Date(timestamp)));
+    if (localHour < 0 || localHour > 23) continue;
+    solar[localHour]!.sum += Number(row.solar_sum ?? 0);
+    solar[localHour]!.count += Number(row.solar_count ?? 0);
+    uv[localHour]!.sum += Number(row.uv_sum ?? 0);
+    uv[localHour]!.count += Number(row.uv_count ?? 0);
+  }
+
+  await db.prepare(`
+    UPDATE weather_observations_daily
+    SET solar_hourly_profile_json = ?, uv_hourly_profile_json = ?
+    WHERE location_id = ? AND day = ?
+  `).bind(JSON.stringify(solar), JSON.stringify(uv), locationId, day).run();
 }
 
 /**
@@ -494,6 +611,7 @@ export async function rollupObservations(
         .bind(locationId, `${day} 00:00`, `${nextDay} 00:00`)
         .run();
       dailyRows += res.meta.changes ?? 0;
+      await updateDailyHourlyProfiles(db, locationId, day, false);
     }
   }
 

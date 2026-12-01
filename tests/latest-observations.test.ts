@@ -75,19 +75,27 @@ class FakeD1 {
     return {
       run: async () => {
         if (sql.includes("INTO latest_weather_observations")) {
-          const [locationId, observedAt, , , , updatedAt] = bindings as [
-            string, string, number | null, number | null, number | null, string,
-          ];
+          const locationId = String(bindings[0]);
+          const observedAt = String(bindings[1]);
           const existing = self.latest.get(locationId);
           // Mirror the SQL guard: never overwrite a newer row.
-          if (!existing || String(observedAt) >= String(existing.observed_at)) {
+          if (!existing || observedAt >= String(existing.observed_at)) {
             self.latest.set(locationId, {
               location_id: locationId,
               observed_at: observedAt,
               precipitation_rate: bindings[2],
               temperature: bindings[3],
               humidity: bindings[4],
-              updated_at: updatedAt,
+              solar_radiation: bindings[5],
+              pressure: bindings[6],
+              wind_speed: bindings[7],
+              wind_direction: bindings[8],
+              wind_gust: bindings[9],
+              precipitation_total: bindings[10],
+              uv_index: bindings[11],
+              cloud_cover: bindings[12],
+              visibility: bindings[13],
+              updated_at: bindings[14],
             });
           }
           return { meta: { changes: 1 } };
@@ -147,6 +155,8 @@ describe("latest_weather_observations upsert", () => {
     expect(row.precipitation_rate).toBe(0);
     expect(row.temperature).toBe(20);
     expect(row.humidity).toBe(60);
+    expect(row.solar_radiation).toBeNull();
+    expect(row.uv_index).toBeNull();
   });
 
   it("replaces values when a newer observation arrives", async () => {

@@ -9,6 +9,10 @@ export interface ForecastAlertConfig {
   rainProbabilityPercent: number;
   rainStartShiftMinutes: number;
   horizonHours: number;
+  highWindKmh: number;
+  highWindGustKmh: number;
+  highUvIndex: number;
+  heavyPrecipitationMm: number;
 }
 
 export const DEFAULT_FORECAST_ALERT_CONFIG: ForecastAlertConfig = {
@@ -18,10 +22,14 @@ export const DEFAULT_FORECAST_ALERT_CONFIG: ForecastAlertConfig = {
   rainProbabilityPercent: 60,
   rainStartShiftMinutes: 60,
   horizonHours: 24,
+  highWindKmh: 50,
+  highWindGustKmh: 70,
+  highUvIndex: 8,
+  heavyPrecipitationMm: 10,
 };
 
 export interface ForecastAlert {
-  type: "low-temperature" | "temperature-variation" | "rain-forecast";
+  type: "low-temperature" | "temperature-variation" | "rain-forecast" | "high-wind" | "high-wind-gust" | "high-uv" | "heavy-precipitation";
   eventKey: string;
   eventTime: string;
   fingerprint: string;
@@ -66,6 +74,10 @@ export function getForecastAlertConfig(env: Record<string, unknown>): ForecastAl
       defaults.rainStartShiftMinutes,
     ),
     horizonHours: parsePositive(env.FORECAST_ALERT_HORIZON_HOURS as string | undefined, defaults.horizonHours),
+    highWindKmh: parsePositive(env.FORECAST_HIGH_WIND_KMH as string | undefined, defaults.highWindKmh),
+    highWindGustKmh: parsePositive(env.FORECAST_HIGH_WIND_GUST_KMH as string | undefined, defaults.highWindGustKmh),
+    highUvIndex: parsePositive(env.FORECAST_HIGH_UV_INDEX as string | undefined, defaults.highUvIndex),
+    heavyPrecipitationMm: parsePositive(env.FORECAST_HEAVY_PRECIPITATION_MM as string | undefined, defaults.heavyPrecipitationMm),
   };
 }
 
@@ -155,6 +167,50 @@ export function findTemperatureAlerts(
   return alerts;
 }
 
+/** Evaluate other impactful forecast metrics available from Open-Meteo. */
+export function findMetricAlerts(
+  hours: ForecastHourly[],
+  config: ForecastAlertConfig,
+  now = new Date(),
+): ForecastAlert[] {
+  const end = now.getTime() + config.horizonHours * 60 * 60 * 1000;
+  const future = hours.filter((item) => inFuture(item, now.getTime()) && eventHour(item.time) <= end);
+  if (!future.length) return [];
+  const alerts: ForecastAlert[] = [];
+  const addMaximum = (
+    type: ForecastAlert["type"],
+    value: (hour: ForecastHourly) => number | undefined,
+    threshold: number,
+    title: string,
+    describe: (value: number, hour: ForecastHourly) => string,
+  ) => {
+    const peak = future.reduce<{ hour: ForecastHourly; value: number } | null>((best, hour) => {
+      const current = value(hour);
+      if (current === undefined || !Number.isFinite(current)) return best;
+      return !best || current > best.value ? { hour, value: current } : best;
+    }, null);
+    if (!peak || peak.value < threshold) return;
+    alerts.push({
+      type,
+      eventKey: `${type}:${peak.hour.time.slice(0, 10)}`,
+      eventTime: peak.hour.time,
+      fingerprint: `${peak.hour.time}:${peak.value}`,
+      title,
+      body: describe(peak.value, peak.hour),
+    });
+  };
+
+  addMaximum("high-wind", (hour) => hour.windSpeed, config.highWindKmh,
+    "💨 Strong winds forecast", (value, hour) => `Wind may reach ${Math.round(value)} km/h around ${formatTime(hour.time)}.`);
+  addMaximum("high-wind-gust", (hour) => hour.windGust, config.highWindGustKmh,
+    "🌬️ Strong wind gusts forecast", (value, hour) => `Wind gusts may reach ${Math.round(value)} km/h around ${formatTime(hour.time)}.`);
+  addMaximum("high-uv", (hour) => hour.uvIndex, config.highUvIndex,
+    "☀️ Very high UV forecast", (value, hour) => `UV index may reach ${value.toFixed(1)} around ${formatTime(hour.time)}.`);
+  addMaximum("heavy-precipitation", (hour) => hour.precipitation, config.heavyPrecipitationMm,
+    "🌧️ Heavy precipitation forecast", (value, hour) => `${value.toFixed(1)} mm of precipitation may fall around ${formatTime(hour.time)}.`);
+  return alerts;
+}
+
 function formatTime(iso: string): string {
   return new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 }
@@ -169,7 +225,7 @@ export function evaluateForecastAlerts(
   config = DEFAULT_FORECAST_ALERT_CONFIG,
   now = new Date(),
 ): ForecastAlert[] {
-  const alerts = findTemperatureAlerts(hours, config, now);
+  const alerts = [...findTemperatureAlerts(hours, config, now), ...findMetricAlerts(hours, config, now)];
   const rain = findRainAlert(hours, config, now);
   if (rain) alerts.push(rain);
   return alerts;
@@ -229,19 +285,34 @@ export async function runForecastAlerts(
     errors: [],
   };
 
+  const pending: ForecastAlert[] = [];
   for (const alert of alerts) {
-    if (!(await shouldSend(db, alert, config))) continue;
+    if (await shouldSend(db, alert, config)) pending.push(alert);
+  }
+
+  if (pending.length > 0) {
+    const payload = pending.length === 1
+      ? { title: pending[0]!.title, body: pending[0]!.body }
+      : {
+          title: "⚠️ Significant weather forecast changes",
+          body: pending.map((alert) => alert.body).join(" "),
+        };
     const delivery = await sendPushNotifications(db, vapid, {
-      title: alert.title,
-      body: alert.body,
-      data: { alertType: alert.type, eventTime: alert.eventTime, url: "/" },
+      ...payload,
+      data: {
+        alertTypes: pending.map((alert) => alert.type),
+        eventTimes: pending.map((alert) => alert.eventTime),
+        url: "/",
+      },
     });
-    await recordAlert(db, alert);
-    result.alertsFired++;
+    for (const alert of pending) {
+      await recordAlert(db, alert);
+      console.log(`[forecast-alert] recorded type=${alert.type} event=${alert.eventKey}`);
+    }
+    result.alertsFired = pending.length;
     result.notificationsSent += delivery.sent;
     result.notificationsRemoved += delivery.removed;
     result.errors.push(...delivery.errors);
-    console.log(`[forecast-alert] sent type=${alert.type} event=${alert.eventKey}`);
   }
 
   if (alerts.length === 0) {

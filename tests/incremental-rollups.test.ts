@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { D1Database } from "@cloudflare/workers-types";
 import { insertObservation } from "../src/db/observations";
+import { getDashboardSummaries } from "../src/dashboard/summary";
 import {
   updateDailyRow,
   updateHourlyBucket,
@@ -578,5 +579,41 @@ d("repair scheduling guard", () => {
     expect(shouldRunRollupRepair(new Date("2025-06-03T14:00:07Z"))).toBe(true);
     expect(shouldRunRollupRepair(new Date("2025-06-03T14:05:00Z"))).toBe(false);
     expect(shouldRunRollupRepair(new Date("2025-06-03T14:55:59Z"))).toBe(false);
+  });
+});
+
+d("dashboard summary SQL integration", () => {
+  it("qualifies current-state columns when both joined tables contain updated_at", async () => {
+    const raw = createMigratedDb();
+    const db = new SqliteD1(raw) as unknown as D1Database;
+    const updatedAt = "2025-06-03T09:40:00.000Z";
+
+    raw.exec(`
+      INSERT INTO weather_locations (
+        id, source_id, external_id, name, created_at, updated_at
+      ) VALUES (
+        'loc-current', 'weather-com-pws', 'station-current', 'Station current',
+        '${updatedAt}', '${updatedAt}'
+      );
+
+      INSERT INTO latest_weather_observations (
+        location_id, observed_at, temperature, humidity, updated_at
+      ) VALUES (
+        'loc-current', '2025-06-03T09:35:00.000Z', 21.5, 64, '${updatedAt}'
+      );
+    `);
+
+    const rows = await getDashboardSummaries(db);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      location_id: "loc-current",
+      source_id: "weather-com-pws",
+      station_name: "Station current",
+      observed_at: "2025-06-03T09:35:00.000Z",
+      temperature: 21.5,
+      humidity: 64,
+      updated_at: updatedAt,
+    });
   });
 });

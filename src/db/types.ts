@@ -18,6 +18,10 @@ export interface Env {
   FORECAST_RAIN_PROBABILITY_PERCENT?: string;
   FORECAST_RAIN_START_SHIFT_MINUTES?: string;
   FORECAST_ALERT_HORIZON_HOURS?: string;
+  FORECAST_HIGH_WIND_KMH?: string;
+  FORECAST_HIGH_WIND_GUST_KMH?: string;
+  FORECAST_HIGH_UV_INDEX?: string;
+  FORECAST_HEAVY_PRECIPITATION_MM?: string;
   /**
    * Emergency D1 read-conservation flags (see docs/emergency-d1-mode.md).
    * All default to disabled; set to "true" to activate.

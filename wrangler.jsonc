@@ -2,7 +2,9 @@
   "name": "meteo-data-collector",
   "main": "src/worker.ts",
   "compatibility_date": "2025-01-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./dashboard/dist",
     "binding": "ASSETS",
@@ -22,7 +24,11 @@
     "FORECAST_CONSECUTIVE_TEMP_CHANGE_C": "5",
     "FORECAST_RAIN_PROBABILITY_PERCENT": "60",
     "FORECAST_RAIN_START_SHIFT_MINUTES": "60",
-    "FORECAST_ALERT_HORIZON_HOURS": "24"
+    "FORECAST_ALERT_HORIZON_HOURS": "24",
+    "FORECAST_HIGH_WIND_KMH": "50",
+    "FORECAST_HIGH_WIND_GUST_KMH": "70",
+    "FORECAST_HIGH_UV_INDEX": "8",
+    "FORECAST_HEAVY_PRECIPITATION_MM": "10"
   },
   "observability": {
     "enabled": false,
@@ -40,6 +46,30 @@
     }
   },
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "previews": {
+    "vars": {
+      "FORECAST_LOW_TEMP_C": "5",
+      "FORECAST_TEMP_VARIATION_C": "10",
+      "FORECAST_CONSECUTIVE_TEMP_CHANGE_C": "5",
+      "FORECAST_RAIN_PROBABILITY_PERCENT": "60",
+      "FORECAST_RAIN_START_SHIFT_MINUTES": "60",
+      "FORECAST_ALERT_HORIZON_HOURS": "24",
+      "FORECAST_HIGH_WIND_KMH": "50",
+      "FORECAST_HIGH_WIND_GUST_KMH": "70",
+      "FORECAST_HIGH_UV_INDEX": "8",
+      "FORECAST_HEAVY_PRECIPITATION_MM": "10"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "meteo-data",
+        "database_id": "4afd18d4-c678-4803-9ba3-168703347717",
+        "migrations_dir": "migrations"
+      }
+    ]
   }
 }

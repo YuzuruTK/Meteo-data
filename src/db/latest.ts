@@ -20,13 +20,24 @@ export async function upsertLatestObservation(
   await db
     .prepare(
       `INSERT INTO latest_weather_observations (
-         location_id, observed_at, precipitation_rate, temperature, humidity, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?)
+         location_id, observed_at, precipitation_rate, temperature, humidity,
+         solar_radiation, pressure, wind_speed, wind_direction, wind_gust,
+         precipitation_total, uv_index, cloud_cover, visibility, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(location_id) DO UPDATE SET
          observed_at = excluded.observed_at,
          precipitation_rate = excluded.precipitation_rate,
          temperature = excluded.temperature,
          humidity = excluded.humidity,
+         solar_radiation = excluded.solar_radiation,
+         pressure = excluded.pressure,
+         wind_speed = excluded.wind_speed,
+         wind_direction = excluded.wind_direction,
+         wind_gust = excluded.wind_gust,
+         precipitation_total = excluded.precipitation_total,
+         uv_index = excluded.uv_index,
+         cloud_cover = excluded.cloud_cover,
+         visibility = excluded.visibility,
          updated_at = excluded.updated_at
        -- Guard against out-of-order arrival: a late-arriving older
        -- observation must never overwrite a newer one.
@@ -38,6 +49,15 @@ export async function upsertLatestObservation(
       obs.precipitation_rate,
       obs.temperature,
       obs.humidity,
+      obs.solar_radiation,
+      obs.pressure,
+      obs.wind_speed,
+      obs.wind_direction,
+      obs.wind_gust,
+      obs.precipitation_total,
+      obs.uv_index,
+      obs.cloud_cover,
+      obs.visibility,
       obs.collected_at,
     )
     .run();

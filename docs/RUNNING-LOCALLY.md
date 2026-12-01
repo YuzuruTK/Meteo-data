@@ -78,7 +78,59 @@ sqlite3 .wrangler/state/v3/d1/<database-id>.sqlite ".tables"
 sqlite3 .wrangler/state/v3/d1/<database-id>.sqlite "SELECT * FROM weather_observations ORDER BY collected_at DESC LIMIT 10;"
 ```
 
+## Run locally with a production-data example
+
+To use a copy of production data without changing your normal local D1:
+
+```bash
+npm run dev:example
+```
+
+The local-only script first checks `.wrangler/production-example/production-example.sql`.
+If the dump is less than 60 minutes old, it reuses it without exporting again or
+overwriting it. Otherwise, it exports a fresh SQL snapshot from the remote
+`meteo-data` D1 and imports it into a separate local persistence directory at
+`.wrangler/production-example/state`. The example worker uses that same directory.
+Stop the example worker before running `npm run db:example` manually to refresh it.
+
+The snapshot includes weather locations, raw observations, and the dashboard's
+materialized summary/rollup tables. It excludes push subscriptions and collector
+run/request logs and alert state. The omitted operational tables are created empty
+locally so application routes can still be exercised. These files are under
+`.wrangler/` and are ignored by Git.
+
+The remote export runs at most once per hour when you use this command, but it
+still scans the selected production tables and may count toward D1 usage. Cloudflare
+also documents that a running export blocks other requests to that database, so
+prefer running it outside peak usage. The local Worker serves the copied data;
+avoid manually triggering collection if you only want to explore the snapshot.
+
 ## Notes
 
 - The scheduled handler awaits the collection directly so Cloudflare can track completion and surface failures.
 - Logs are concise: a summary per run, plus per-request store/failure lines. No secrets are ever logged.
+
+## Build and deploy
+
+The root build command also builds the React dashboard before asking Wrangler to
+package the Worker:
+
+```bash
+npm run build
+```
+
+This installs the dashboard's own lockfile dependencies, runs its TypeScript
+check and production Vite build, then runs a Wrangler dry run. The generated
+`dashboard/dist` directory is therefore present before Wrangler reads the
+`assets.directory` configured in `wrangler.jsonc`.
+
+For a real deployment, use:
+
+```bash
+npm run deploy
+```
+
+In Cloudflare Workers Builds, keep the repository root as the root directory,
+set the **Build command** to `npm run build`, and the **Deploy command** to
+`npx wrangler deploy`. The build command must not be set to Wrangler's dry run
+alone, because that skips the dashboard compilation step.

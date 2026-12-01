@@ -24,17 +24,17 @@ string `"true"`, behavior is identical to before this patch.
 |---|---|---|
 | `DISABLE_ROLLUPS=true` | Skips all rollup maintenance — both the incremental per-observation bucket updates (`updateHourlyBucket` / `updateDailyRow`) and the hourly repair job (`rollupObservations`). Collection itself is **not** skipped. | ~51k rows / day (down from ~4.9M with the incremental design; but in emergency mode even this is too much) |
 | `DISABLE_ALERTS=true` | `maybeRunWeatherAlerts()` returns immediately: no latest-station read, no rain/forecast alert state reads/writes, no push evaluation. | ~tens of rows / 5 min (small, but nonzero and quota-safe) |
-| `READ_ONLY_EMERGENCY=true` | `/api/observations/aggregate` and `/api/stations` return HTTP 503 with `{ "maintenance": true, "message": "Temporarily disabled due to database quota exhaustion" }` **without touching D1**. | ~15,400 rows per dashboard request (~100 rows/s per viewer at 60 s polling) ≈ up to **~0.9M rows/hour** while the dashboard is open |
+| `READ_ONLY_EMERGENCY=true` | `/api/observations/aggregate`, `/api/stations` and `/api/indicators` return HTTP 503 with `{ "maintenance": true, "message": "Temporarily disabled due to database quota exhaustion" }` **without touching D1**. | ~15,400 rows per dashboard request (~100 rows/s per viewer at 60 s polling) ≈ up to **~0.9M rows/hour** while the dashboard is open and visible (current readings refresh every 5 minutes; indicator aggregates every 15 minutes; hidden tabs pause polling) |
 
 Notes:
 
-- `/api/summary` and `/api/forecast` are intentionally left enabled: the
-  summary endpoint reads the tiny precomputed `dashboard_summary` table and
-  the forecast endpoint is served from a cached Open-Meteo response, so both
-  are already read-cheap.
-- `insertObservation()`, `updateDashboardSummary()` and
-  `upsertLatestObservation()` remain active (write-path, O(1) each) —
-  observation collection and storage are preserved by design.
+- `/api/summary` and `/api/forecast` are intentionally left enabled: summary
+  reads the one-row-per-station `latest_weather_observations` table (including
+  the effective-value join), and forecast is served from a cached Open-Meteo response.
+- `/api/indicators` is disabled by `READ_ONLY_EMERGENCY`; normally it reads
+  the compact daily rollup and a 15-minute D1 cache.
+- `insertObservation()` and `upsertLatestObservation()` remain active
+  (O(1) writes); observation collection and storage are preserved by design.
 - `DISABLE_ROLLUPS` means hourly/daily rollup tables stop being updated (both
   the incremental per-observation path and the hourly repair job are skipped).
   After re-enabling, the repair job recomputes the last 2 hours on the next

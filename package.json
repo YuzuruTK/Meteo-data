@@ -6,14 +6,16 @@
   "description": "Config-driven meteorological data collector for Cloudflare Workers + D1",
   "scripts": {
     "dev": "wrangler dev",
+    "db:example": "node scripts/sync-example-db.mjs",
+    "dev:example": "npm run db:example && wrangler dev --persist-to .wrangler/production-example/state",
     "deploy": "npm run build:dashboard && wrangler deploy",
-    "build": "wrangler deploy --dry-run --outdir=dist",
+    "build": "npm run build:dashboard && wrangler deploy --dry-run --outdir=dist",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "migrate:local": "wrangler d1 migrations apply meteo-data --local",
     "migrate:remote": "wrangler d1 migrations apply meteo-data --remote",
-    "build:dashboard": "npm --prefix dashboard run build",
+    "build:dashboard": "npm --prefix dashboard ci && npm --prefix dashboard run build",
     "dev:dashboard": "npm --prefix dashboard run dev"
   },
   "devDependencies": {

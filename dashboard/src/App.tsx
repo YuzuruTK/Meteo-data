@@ -1,73 +1,53 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-} from "recharts";
-import { fetchAggregates, fetchStations } from "./api";
-import { fetchForecast } from "./forecast";
+import { useEffect, useMemo, useState } from "react";
+import WeatherCharts from "./WeatherCharts";
+import Indicators from "./Indicators";
+import DataExport from "./DataExport";
 import NotificationSettings from "./NotificationSettings";
-import type { AggregateResponse, ForecastResponse, Station } from "./types";
+import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
+import { fetchForecast } from "./forecast";
+import { sourceLabel } from "./source";
+import type { AggregateResponse, CurrentSummary, EffectiveCurrentLocation, ForecastResponse, PrecipitationSample, Station } from "./types";
 
-const HOUR_OPTIONS = [6, 12, 24, 48, 72, 168];
-
-interface VarDef { key: string; label: string; unit: string; }
-
-const CHART_VARIABLES: VarDef[] = [
-  { key: "temperature_avg", label: "Temperature", unit: "°C" },
-  { key: "humidity_avg", label: "Humidity", unit: "%" },
-  { key: "solar_radiation_avg", label: "Solar radiation", unit: "W/m²" },
-  { key: "uv_index_avg", label: "UV index", unit: "" },
-  { key: "precipitation_rate_avg", label: "Precip. rate", unit: "mm/h" },
-  { key: "precipitation_total_avg", label: "Precip. total", unit: "mm" },
+const HOUR_OPTIONS = [
+  { value: "24", label: "Last 24 hours" },
+  { value: "48", label: "Last 48 hours" },
+  { value: "168", label: "Last 7 days" },
+  { value: "720", label: "Last 30 days" },
+  { value: "custom", label: "Custom range" },
 ];
 
-const SUMMARY_VARIABLES: VarDef[] = [
-  ...CHART_VARIABLES,
-  { key: "pressure_avg", label: "Pressure", unit: "hPa" },
-  { key: "wind_speed_avg", label: "Wind speed", unit: "km/h" },
-  { key: "wind_gust_avg", label: "Wind gust", unit: "km/h" },
-  { key: "wind_direction_avg", label: "Wind direction", unit: "°" },
-];
+const EFFECTIVE_METRICS = [
+  { key: "temperature", label: "Temperature", decimals: 1 },
+  { key: "solar_radiation", label: "Solar radiation", decimals: 0 },
+  { key: "humidity", label: "Humidity", decimals: 0 },
+  { key: "pressure", label: "Pressure", decimals: 1 },
+  { key: "wind_speed", label: "Wind speed", decimals: 1 },
+  { key: "wind_gust", label: "Wind gust", decimals: 1 },
+  { key: "wind_direction", label: "Wind direction", decimals: 0 },
+  { key: "uv_index", label: "UV index", decimals: 1 },
+] as const;
 
-const OPTIONAL_CHART_VARIABLES: VarDef[] = [{ key: "pressure_avg", label: "Pressure", unit: "hPa" }];
-const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00C49F", "#FF8042"];
-
-function formatHour(hour: string): string {
-  const d = new Date(hour + ":00Z");
-  if (Number.isNaN(d.getTime())) return hour;
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+function localDateValue(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+function dateRangeToUtc(startDate: string, endDate: string): { start: string; end: string } {
+  const start = new Date(`${startDate}T00:00:00-03:00`);
+  const end = new Date(`${endDate}T00:00:00-03:00`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return { start: start.toISOString(), end: end.toISOString() };
 }
 
-function forecastHourKey(time: string): string {
-  const prefix = time.slice(0, 13);
-  return `${prefix.slice(0, 10)} ${prefix.slice(11, 13)}:00`;
-}
-
-function forecastLineFor(variableKey: string): { label: string; color: string } | null {
-  switch (variableKey) {
-    case "temperature_avg": return { label: "Temperature Forecast", color: COLORS[3] };
-    case "humidity_avg": return { label: "Humidity Forecast", color: COLORS[1] };
-    case "cloud_cover_avg": return { label: "Cloud Cover Forecast", color: COLORS[4] };
-    case "pressure_avg": return { label: "Pressure Forecast", color: COLORS[5] };
-    case "wind_speed_avg": return { label: "Wind Speed Forecast", color: COLORS[2] };
-    case "precipitation_rate_avg": return { label: "Precip. Rate Forecast", color: COLORS[0] };
-    case "precipitation_total_avg": return { label: "Precipitation Forecast", color: COLORS[0] };
-    default: return null;
-  }
-}
-
-function bearingToLabel(deg: number | null): string {
-  if (deg === null) return "–";
-  const dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-  return dirs[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16] ?? "–";
+function formatObservedAt(observedAt: string): string {
+  const date = new Date(observedAt);
+  if (Number.isNaN(date.getTime())) return observedAt;
+  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 }
 
 interface Category { label: string; color: string; }
-function humidityCategory(v: number): Category {
-  if (v < 30) return { label: "Dry", color: "#e0b94f" };
-  if (v < 60) return { label: "Comfortable", color: "#82ca9d" };
-  if (v < 80) return { label: "Humid", color: "#42a5f5" };
-  return { label: "Very Humid", color: "#7e57c2" };
-}
 const UV_TIERS: { max: number; label: string; color: string }[] = [
   { max: 2, label: "Low", color: "#4caf50" }, { max: 5, label: "Moderate", color: "#ffb300" },
   { max: 7, label: "High", color: "#fb8c00" }, { max: 10, label: "Very High", color: "#e53935" },
@@ -86,82 +66,168 @@ function solarCategory(v: number): Category {
   if (v <= 900) return { label: "High", color: "#fb8c00" };
   return { label: "Very High", color: "#e53935" };
 }
-function precipCategory(v: number): Category {
-  if (v <= 0) return { label: "Dry", color: "#82ca9d" };
-  if (v < 2.5) return { label: "Drizzle", color: "#42a5f5" };
-  if (v < 10) return { label: "Rain", color: "#1e88e5" };
-  if (v < 50) return { label: "Heavy Rain", color: "#3949ab" };
-  return { label: "Storm", color: "#7e57c2" };
-}
-function windSpeedCategory(v: number): Category {
-  if (v <= 5) return { label: "Calm", color: "#82ca9d" };
-  if (v <= 20) return { label: "Light", color: "#42a5f5" };
-  if (v <= 40) return { label: "Moderate", color: "#ffb300" };
-  if (v <= 60) return { label: "Strong", color: "#fb8c00" };
-  return { label: "Very Strong", color: "#e53935" };
-}
 function tempColor(v: number): string {
   if (v <= 0) return "#2196f3";
   if (v < 15) return "#4caf50";
   if (v < 25) return "#ffb300";
   return "#e53935";
 }
-function SVGArc({ pct, color }: { pct: number; color: string }) {
-  const r = 34, c = 2 * Math.PI * r, filled = Math.max(0, Math.min(100, pct));
-  return <svg viewBox="0 0 96 96" className="ring"><circle cx="48" cy="48" r={r} fill="none" stroke="#e4e7eb" strokeWidth="10" /><circle cx="48" cy="48" r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(filled / 100) * c} ${c}`} transform="rotate(-90 48 48)" /></svg>;
-}
-
 export default function App() {
+  const [activeTab, setActiveTab] = useState<"indicators" | "current" | "visualizations">("current");
   const [stations, setStations] = useState<Station[]>([]);
-  const [selected, setSelected] = useState<string>("");
-  const [hours, setHours] = useState<number>(24);
-  const [showPressure, setShowPressure] = useState<boolean>(false);
+  const [selectedStationIds, setSelectedStationIds] = useState<string[] | null>(null);
+  const [enabledSourceIds, setEnabledSourceIds] = useState<string[] | null>(null);
+  const [rangePreset, setRangePreset] = useState("24");
+  const [customStartDate, setCustomStartDate] = useState(() => {
+    const date = new Date(); date.setDate(date.getDate() - 6); return localDateValue(date);
+  });
+  const [customEndDate, setCustomEndDate] = useState(() => localDateValue(new Date()));
+  const [appliedRange, setAppliedRange] = useState<{ start: string; end: string } | null>(null);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const hours = appliedRange
+    ? Math.max(1, Math.ceil((Date.parse(appliedRange.end) - Date.parse(appliedRange.start)) / 3_600_000))
+    : rangePreset === "custom" ? 24 : Number(rangePreset);
+  const granularity: "5m" = "5m";
   const [data, setData] = useState<AggregateResponse | null>(null);
+  const [aggregateLoading, setAggregateLoading] = useState(true);
+  const [currentSummaries, setCurrentSummaries] = useState<CurrentSummary[]>([]);
+  const [effectiveCurrent, setEffectiveCurrent] = useState<EffectiveCurrentLocation[]>([]);
+  const [currentLoading, setCurrentLoading] = useState(true);
+  const [currentError, setCurrentError] = useState<string | null>(null);
+  const [, setPrecipitationSamples] = useState<PrecipitationSample[]>([]);
+  const [, setPrecipitationLoading] = useState(false);
+  const [, setPrecipitationError] = useState<string | null>(null);
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const aggregateInFlight = useRef(false);
-  const forecastInFlight = useRef(false);
-
+  // Keep the selected station ID array stable when only last-observation
+  // timestamps change during the five-minute status refresh. Otherwise the
+  // chart and precipitation effects would re-query historical data each time.
+  const stationSelectionKey = stations.map((station) => `${station.id}:${station.source_id}`).join("|");
+  const activeStationIds = useMemo(() => stations
+    .filter((station) =>
+      (selectedStationIds === null || selectedStationIds.includes(station.id)) &&
+      (enabledSourceIds === null || enabledSourceIds.includes(station.source_id)),
+    )
+    .map((station) => station.id), [stationSelectionKey, selectedStationIds, enabledSourceIds]);
   useEffect(() => {
-    fetchStations(24).then(setStations).catch((e) => setError(String(e)));
+    let cancelled = false;
+    let inFlight = false;
+    const refreshCurrentData = async () => {
+      if (cancelled || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      const [stationResult, summaryResult] = await Promise.allSettled([
+        fetchStations(24),
+        fetchCurrentReadings(),
+      ]);
+      if (!cancelled) {
+        if (stationResult.status === "fulfilled") {
+          setStations(stationResult.value);
+          setError(null);
+        } else {
+          setError(String(stationResult.reason));
+        }
+        if (summaryResult.status === "fulfilled") {
+          setCurrentSummaries(summaryResult.value.summaries);
+          setEffectiveCurrent(summaryResult.value.effectiveCurrent);
+          setCurrentError(null);
+        } else {
+          setCurrentError(String(summaryResult.reason));
+        }
+        setCurrentLoading(false);
+      }
+      inFlight = false;
+    };
+    void refreshCurrentData();
+    const interval = window.setInterval(() => void refreshCurrentData(), 5 * 60_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refreshCurrentData();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, []);
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     // Fetch once per mount (first load / browser refresh) and whenever the
     // user changes a filter. No polling: an idle tab generates zero queries
     // (D1 read conservation, see docs/emergency-d1-mode.md).
     const refresh = async () => {
-      if (cancelled || aggregateInFlight.current) return;
-      aggregateInFlight.current = true;
       setError(null);
+      setAggregateLoading(true);
       try {
-        const next = await fetchAggregates({ hours, station: selected || undefined });
+        if (activeStationIds.length === 0) {
+          setData((previous) => ({
+            columns: previous?.columns ?? [],
+            rows: [],
+            filters: { hours, station: null, stations: [] },
+          }));
+          return;
+        }
+        const next = await fetchAggregates({
+          hours, stations: activeStationIds,
+          start: appliedRange?.start, end: appliedRange?.end, granularity,
+          signal: controller.signal,
+        });
         if (!cancelled) setData(next);
       } catch (e) {
-        if (!cancelled) setError(String(e));
+        if (!cancelled && !(e instanceof DOMException && e.name === "AbortError")) setError(String(e));
       } finally {
-        aggregateInFlight.current = false;
+        if (!cancelled) setAggregateLoading(false);
       }
     };
     void refresh();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [hours, selected]);
+  }, [hours, activeStationIds, appliedRange, granularity]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    if (hours > 48 || (selectedStationIds !== null && selectedStationIds.length === 0)) {
+      setPrecipitationSamples([]);
+      setPrecipitationLoading(false);
+      setPrecipitationError(null);
+      return () => controller.abort();
+    }
+    setPrecipitationLoading(true);
+    setPrecipitationError(null);
+    // Clear the previous selection immediately so a comparison never pairs
+    // new station choices with old samples.
+    setPrecipitationSamples([]);
+    fetchPrecipitationSamples({
+      hours,
+      stations: activeStationIds,
+      start: appliedRange?.start, end: appliedRange?.end,
+      signal: controller.signal,
+    })
+      .then((next) => { if (!cancelled) setPrecipitationSamples(next.samples); })
+      .catch((error) => {
+        if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+          setPrecipitationError(String(error));
+        }
+      })
+      .finally(() => { if (!cancelled) setPrecipitationLoading(false); });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [hours, activeStationIds, appliedRange]);
 
   useEffect(() => {
     let cancelled = false;
     // Same policy as aggregates: fetch once per mount, no polling.
     const refresh = async () => {
-      if (cancelled || forecastInFlight.current) return;
-      forecastInFlight.current = true;
       try {
         const next = await fetchForecast();
         if (!cancelled && next) setForecast(next);
-      } finally {
-        forecastInFlight.current = false;
-      }
+      } catch (e) { if (!cancelled) setError(String(e)); }
     };
     void refresh();
     return () => {
@@ -169,112 +235,221 @@ export default function App() {
     };
   }, []);
 
-  const stationNames = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const s of stations) map.set(s.id, s.name);
-    return map;
+  const stationsBySource = useMemo(() => {
+    const groups = new Map<string, Station[]>();
+    for (const station of stations) {
+      const group = groups.get(station.source_id) ?? [];
+      group.push(station);
+      groups.set(station.source_id, group);
+    }
+    return groups;
   }, [stations]);
-  const dataByStation = useMemo(() => {
-    const map = new Map<string, Map<string, AggregateResponse["rows"][number]>>();
-    for (const row of data?.rows ?? []) {
-      let byHour = map.get(row.station_id);
-      if (!byHour) { byHour = new Map(); map.set(row.station_id, byHour); }
-      byHour.set(row.hour, row);
-    }
-    return map;
-  }, [data]);
-  const sortedHours = useMemo(() => Array.from(new Set((data?.rows ?? []).map((r) => r.hour))).sort(), [data]);
-  const forecastByHour = useMemo(() => {
-    const map = new Map<string, ForecastResponse["hourly"][number]>();
-    for (const h of forecast?.hourly ?? []) map.set(forecastHourKey(h.time), h);
-    return map;
-  }, [forecast]);
-  const futureForecastHours = useMemo(() => {
-    const latestObserved = sortedHours[sortedHours.length - 1];
-    const result = Array.from(forecastByHour.keys()).filter((h) => latestObserved ? h > latestObserved : true);
-    result.sort(); return result;
-  }, [forecastByHour, sortedHours]);
-  const chartHours = useMemo(() => [...sortedHours, ...futureForecastHours], [sortedHours, futureForecastHours]);
-  const forecastValueFor = (hour: string, variableKey: string): number | null => {
-    const entry = forecastByHour.get(hour); if (!entry) return null;
-    let value: number | null | undefined = null;
-    if (variableKey === "temperature_avg") value = entry.temperature;
-    else if (variableKey === "humidity_avg") value = entry.humidity;
-    else if (variableKey === "cloud_cover_avg") value = entry.cloudCover;
-    else if (variableKey === "pressure_avg") value = entry.surfacePressure ?? null;
-    else if (variableKey === "wind_speed_avg") value = entry.windSpeed ?? null;
-    else if (variableKey === "precipitation_rate_avg" || variableKey === "precipitation_total_avg") value = entry.precipitation;
-    if (typeof value !== "number") return null;
-    return Math.round(value * 100) / 100;
+  const selectedStationIdSet = useMemo(
+    () => new Set(selectedStationIds ?? stations.map((station) => station.id)),
+    [selectedStationIds, stations],
+  );
+  const enabledSourceIdSet = useMemo(
+    () => new Set(enabledSourceIds ?? Array.from(stationsBySource.keys())),
+    [enabledSourceIds, stationsBySource],
+  );
+  const selectedStations = useMemo(() => stations.filter((station) =>
+    selectedStationIdSet.has(station.id) && enabledSourceIdSet.has(station.source_id),
+  ), [stations, selectedStationIdSet, enabledSourceIdSet]);
+  const openMeteoSummaries = useMemo(
+    () => currentSummaries.filter((summary) => summary.source_id === "open-meteo-current"),
+    [currentSummaries],
+  );
+  const openMeteoIsFresh = openMeteoSummaries.some((summary) => {
+    const age = Date.now() - Date.parse(summary.observed_at);
+    return Number.isFinite(age) && age >= 0 && age <= 30 * 60_000;
+  });
+  const toggleCurrentStation = (stationId: string, checked: boolean) => {
+    const selectedIds = new Set(selectedStationIds ?? stations.map((station) => station.id));
+    if (checked) selectedIds.add(stationId);
+    else selectedIds.delete(stationId);
+    setSelectedStationIds(Array.from(selectedIds));
   };
-  const forecastSummary = useMemo(() => {
-    const hourly = forecast?.hourly ?? []; if (hourly.length === 0) return null;
-    const current = hourly[0]!, next6 = hourly.slice(0, 6), next24 = hourly.slice(0, 24);
-    const rainProb = Math.max(0, ...next6.map((h) => h.precipitationProbability));
-    const temps = next24.map((h) => h.temperature);
-    return { currentTemp: current.temperature, rainProb, maxTemp: Math.max(...temps), minTemp: Math.min(...temps) };
-  }, [forecast]);
-  const visibleStationIds = useMemo(() => {
-    const ids = new Set((data?.rows ?? []).map((r) => r.station_id));
-    if (selected) return ids.has(selected) ? [selected] : [];
-    return Array.from(ids);
-  }, [data, selected]);
-  const latest = useMemo(() => {
-    const rows = data?.rows ?? []; if (rows.length === 0) return null;
-    const latestHour = rows.reduce((max, r) => r.hour > max ? r.hour : max, rows[0]!.hour);
-    const atHour = rows.filter((r) => r.hour === latestHour); if (atHour.length === 0) return null;
-    const keys = ["temperature_avg", "humidity_avg", "solar_radiation_avg", "uv_index_avg", "precipitation_rate_avg", "precipitation_total_avg", "pressure_avg", "wind_speed_avg", "wind_gust_avg", "wind_direction_avg"];
-    const values: Record<string, number | null> = {};
-    for (const key of keys) {
-      const nums = atHour.map((r) => r[key as keyof AggregateResponse["rows"][number]] as number | null).filter((v): v is number => typeof v === "number");
-      values[key] = nums.length > 0 ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
-    }
-    return { hour: latestHour, stationCount: atHour.length, values };
-  }, [data]);
-  const tempRange = useMemo(() => {
-    const temps = (data?.rows ?? []).map((r) => r.temperature_avg).filter((v): v is number => typeof v === "number");
-    return temps.length === 0 ? null : { min: Math.min(...temps), max: Math.max(...temps) };
-  }, [data]);
-  const pressureTrend = useMemo(() => {
-    const rows = data?.rows ?? []; if (rows.length < 2) return "stable";
-    const latestVal = latest?.values.pressure_avg ?? null;
-    const others = rows.flatMap((r) => r.hour !== latest?.hour ? [r.pressure_avg] : []).filter((v): v is number => typeof v === "number");
-    if (latestVal === null || others.length === 0) return "stable";
-    const diff = latestVal - others.reduce((a, b) => a + b, 0) / others.length;
-    return diff > 0.5 ? "rising" : diff < -0.5 ? "falling" : "stable";
-  }, [data, latest]);
-  const chartVariables = useMemo(() => showPressure ? [...CHART_VARIABLES, ...OPTIONAL_CHART_VARIABLES] : [...CHART_VARIABLES], [showPressure]);
-  const current = latest?.values ?? null;
-
+  const toggleCurrentSource = (sourceId: string, checked: boolean) => {
+    const enabledIds = new Set(enabledSourceIds ?? Array.from(stationsBySource.keys()));
+    if (checked) enabledIds.add(sourceId);
+    else enabledIds.delete(sourceId);
+    setEnabledSourceIds(Array.from(enabledIds));
+  };
+  const selectAllCurrentSources = (checked: boolean) => setEnabledSourceIds(checked ? null : []);
+  const selectAllCurrentStations = (checked: boolean) => setSelectedStationIds(checked ? null : []);
   return (
-    <div className="app">
-      <header className="header"><h1>Meteo Data Dashboard</h1><div className="controls">
-        <label>Station<select value={selected} onChange={(e) => setSelected(e.target.value)}><option value="">All stations</option>{stations.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.id})</option>)}</select></label>
-        <label>Range<select value={hours} onChange={(e) => setHours(Number(e.target.value))}>{HOUR_OPTIONS.map((h) => <option key={h} value={h}>{h} hours</option>)}</select></label>
-        <label className="toggle"><input type="checkbox" checked={showPressure} onChange={(e) => setShowPressure(e.target.checked)} />Show pressure</label>
-      </div></header>
-      <NotificationSettings onError={setError} />
-      {error && <div className="error">{error}</div>}
-      {!data && !error && <div className="loading">Loading…</div>}
-      {data && <main>
-        <section className="summary" aria-label="Latest readings"><div className="summary-grid">
-          <div className="summary-card gauge-card"><span className="summary-label">🌡 Temperature</span>{current?.temperature_avg != null && tempRange ? <div className="thermometer"><div className="therm-rail"><div className="therm-fill" style={{ height: `${((current.temperature_avg - tempRange.min) / (tempRange.max - tempRange.min || 1)) * 100}%` }} /><div className="therm-bulb" style={{ background: tempColor(current.temperature_avg) }} /></div><div className="therm-labels"><span>{tempRange.max.toFixed(0)}°</span><span className="therm-current" style={{ color: tempColor(current.temperature_avg) }}>{current.temperature_avg.toFixed(1)}°</span><span>{tempRange.min.toFixed(0)}°</span></div></div> : <span className="summary-value">–</span>}</div>
-          {forecast && forecast.hourly.length > 0 && forecastSummary && <div className="summary-card forecast-card"><span className="summary-label">📡 Forecast</span><div className="forecast-temp">{forecastSummary.currentTemp.toFixed(1)}°C</div><div className="forecast-detail">Rain next 6h: {forecastSummary.rainProb.toFixed(0)}%</div><div className="forecast-detail">Today: {forecastSummary.minTemp.toFixed(0)}° / {forecastSummary.maxTemp.toFixed(0)}°</div><div className="forecast-attribution">Forecast provided by Open-Meteo</div></div>}
-          <div className="summary-card gauge-card"><span className="summary-label">💧 Humidity</span>{current?.humidity_avg != null ? <div className="ring-wrap"><SVGArc pct={current.humidity_avg} color={humidityCategory(current.humidity_avg).color} /><div className="ring-value">{current.humidity_avg.toFixed(0)}%</div><div className="ring-label" style={{ color: humidityCategory(current.humidity_avg).color }}>{humidityCategory(current.humidity_avg).label}</div></div> : <span className="summary-value">–</span>}</div>
-          <div className="summary-card gauge-card"><span className="summary-label">☀ UV Index</span>{current?.uv_index_avg != null ? <div className="uv-wrap"><div className="uv-scale"><div className="uv-track">{UV_TIERS.map((t) => <span key={t.label} className="uv-seg" style={{ background: t.color }} />)}<span className="uv-marker" style={{ left: `${Math.min(100, (current.uv_index_avg! / 11) * 100)}%` }} /></div><div className="uv-labels">{["0", "2", "5", "7", "10", "11+"].map((t) => <span key={t}>{t}</span>)}</div></div><div className="uv-value" style={{ color: uvInfo(current.uv_index_avg!).color }}>{current.uv_index_avg.toFixed(1)} · {uvInfo(current.uv_index_avg!).label}</div></div> : <span className="summary-value">–</span>}</div>
-          <div className="summary-card gauge-card"><span className="summary-label">☀ Solar radiation</span>{current?.solar_radiation_avg != null ? <div className="solar-wrap"><div className="bar-track"><div className="bar-fill" style={{ width: `${Math.min(100, (current.solar_radiation_avg / 900) * 100)}%`, background: solarCategory(current.solar_radiation_avg).color }} /></div><div className="bar-value">{current.solar_radiation_avg.toFixed(0)} W/m²</div><div className="bar-label" style={{ color: solarCategory(current.solar_radiation_avg).color }}>{solarCategory(current.solar_radiation_avg).label}</div></div> : <span className="summary-value">–</span>}</div>
-          <div className="summary-card gauge-card"><span className="summary-label">🌧 Rain</span>{current?.precipitation_rate_avg != null ? <div className="precip-wrap"><div className="precip-status" style={{ color: precipCategory(current.precipitation_rate_avg).color }}>{precipCategory(current.precipitation_rate_avg).label}</div><div className="precip-value">{current.precipitation_rate_avg.toFixed(1)} mm/h</div></div> : <span className="summary-value">–</span>}</div>
-          <div className="summary-card"><span className="summary-label">💨 Wind</span>{current?.wind_speed_avg != null ? <div className="wind-wrap"><div className="wind-main"><span className="wind-value">{current.wind_speed_avg.toFixed(1)}</span><span className="wind-unit">km/h</span>{current.wind_direction_avg != null && <span className="wind-dir" title={`${current.wind_direction_avg.toFixed(0)}°`}>{bearingGlyph(current.wind_direction_avg)} {bearingToLabel(current.wind_direction_avg)}</span>}</div><div className="wind-cat" style={{ color: windSpeedCategory(current.wind_speed_avg).color }}>{windSpeedCategory(current.wind_speed_avg).label}</div></div> : <span className="summary-value">–</span>}</div>
-          <div className="summary-card"><span className="summary-label">🌡 Pressure</span>{current?.pressure_avg != null ? <div className="pressure-wrap"><span className="pressure-value">{current.pressure_avg.toFixed(1)} hPa</span><span className="pressure-trend">{pressureTrendArrow(pressureTrend)}</span><span className="pressure-label">{pressureTrendLabel(pressureTrend)}</span></div> : <span className="summary-value">–</span>}</div>
-          <div className="summary-card"><span className="summary-label">🌧 Today</span>{current?.precipitation_total_avg != null ? <div className="today-value">{current.precipitation_total_avg.toFixed(1)} mm</div> : <span className="summary-value">–</span>}</div>
-        </div>{latest && <div className="summary-caption">Average of latest readings · {formatHour(latest.hour)} · {latest.stationCount} {latest.stationCount === 1 ? "station" : "stations"}</div>}</section>
-        <section className="chart-card"><h2>Wind</h2><div className="wind-row">{visibleStationIds.map((sid) => { const latestRow = dataByStation.get(sid)?.get(sortedHours[sortedHours.length - 1] ?? ""); const dir = latestRow?.wind_direction_avg ?? null; const speed = latestRow?.wind_speed_avg ?? null; const gust = latestRow?.wind_gust_avg ?? null; return <div key={sid} className="wind-item"><div className="station-label">{stationNames.get(sid) ?? sid}</div><div className="compass"><span className="compass-n">N</span><span className="compass-e">E</span><span className="compass-s">S</span><span className="compass-w">W</span><span className="compass-arrow" style={{ transform: `translate(-50%, -50%) rotate(${dir !== null ? (dir % 360) + 180 : 0}deg)` }} title={`${dir !== null ? dir.toFixed(0) + "°" : "no data"}`}>↑</span></div><div className="wind-speed">{speed !== null ? `${Number(speed).toFixed(1)} km/h` : "–"}{gust !== null ? ` · gust ${Number(gust).toFixed(1)} km/h` : ""}<span className="wind-direction">{dir !== null ? `${dir.toFixed(0)}° ${bearingToLabel(dir)}` : ""}</span></div></div>; })}</div></section>
-        {chartVariables.map((v) => <section key={v.key} className="chart-card"><h2>{v.label} ({v.unit})</h2><div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><LineChart data={chartHours.map((hour) => { const point: Record<string, unknown> = { hour: formatHour(hour) }; for (const sid of visibleStationIds) { const raw = dataByStation.get(sid)?.get(hour)?.[v.key as keyof AggregateResponse["rows"][number]] ?? null; point[sid] = typeof raw === "number" ? Math.round(raw * 100) / 100 : raw; } point.forecast = forecastValueFor(hour, v.key); return point; })}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="hour" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} width={45} /><Tooltip /><Legend />{visibleStationIds.map((sid, i) => <Line key={sid} type="monotone" dataKey={sid} name={stationNames.get(sid) ?? sid} stroke={COLORS[i % COLORS.length]} dot={false} connectNulls />)}{forecast && forecastLineFor(v.key) && <Line key="forecast" type="monotone" dataKey="forecast" name={forecastLineFor(v.key)!.label} stroke={forecastLineFor(v.key)!.color} strokeDasharray="5 5" dot={false} connectNulls={false} />}</LineChart></ResponsiveContainer></div></section>)}
-        <section className="chart-card"><h2>Latest hourly averages</h2><div className="table-wrap"><table><thead><tr><th>Station</th><th>Hour</th>{SUMMARY_VARIABLES.map((v) => <th key={v.key}>{v.label}</th>)}</tr></thead><tbody>{data?.rows.slice().sort((a, b) => b.hour.localeCompare(a.hour)).slice(0, visibleStationIds.length * 2).map((row, i) => <tr key={i}><td>{stationNames.get(row.station_id) ?? row.station_id}</td><td>{formatHour(row.hour)}</td>{SUMMARY_VARIABLES.map((v) => <td key={v.key}>{row[v.key as keyof AggregateResponse["rows"][number]] !== null ? Number(row[v.key as keyof AggregateResponse["rows"][number]]).toFixed(1) : "–"}</td>)}</tr>)}</tbody></table></div></section>
-      </main>}
+    <div className="app dashboard-shell">
+      <aside className="sidebar" aria-label="Main navigation">
+        <div className="sidebar-brand"><span className="sidebar-brand-mark">M</span><span>Meteo Data</span></div>
+        <nav className="sidebar-nav">
+          <button type="button" className={activeTab === "indicators" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "indicators" ? "page" : undefined} onClick={() => setActiveTab("indicators")}>
+            <span className="sidebar-tab-icon">◫</span><span>Indicadores</span>
+          </button>
+          <button type="button" className={activeTab === "current" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "current" ? "page" : undefined} onClick={() => setActiveTab("current")}>
+            <span className="sidebar-tab-icon">◷</span><span>Dados Atuais</span>
+          </button>
+          <button type="button" className={activeTab === "visualizations" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "visualizations" ? "page" : undefined} onClick={() => setActiveTab("visualizations")}>
+            <span className="sidebar-tab-icon">▥</span><span>Visualizações</span>
+          </button>
+        </nav>
+        <div className="sidebar-footer">Weather monitoring</div>
+      </aside>
+      <div className="dashboard-main">
+        <header className="header">
+          <div><h1>Meteo Data Dashboard</h1><p className="page-subtitle">{activeTab === "indicators" ? "Indicadores" : activeTab === "current" ? "Dados Atuais" : "Visualizações"}</p></div>
+          {activeTab === "visualizations" && <div className="controls">
+            <label>Time period<select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>{HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          </div>}
+        </header>
+        {activeTab === "visualizations" && rangePreset === "custom" && <div className="custom-range-controls">
+          <label>Start date<input type="date" value={customStartDate} max={customEndDate} onChange={(event) => setCustomStartDate(event.target.value)} /></label>
+          <label>End date<input type="date" value={customEndDate} min={customStartDate} max={localDateValue(new Date())} onChange={(event) => setCustomEndDate(event.target.value)} /></label>
+          <button type="button" onClick={() => {
+            if (!customStartDate || !customEndDate || customEndDate < customStartDate) { setRangeError("Choose a valid start and end date."); return; }
+            const next = dateRangeToUtc(customStartDate, customEndDate);
+            if (Date.parse(next.end) - Date.parse(next.start) > 30 * 24 * 60 * 60 * 1000) { setRangeError("The maximum selectable range is 30 days."); return; }
+            setRangeError(null); setAppliedRange(next);
+          }}>Apply range</button>
+          <span className="custom-range-hint">Dates use America/Sao_Paulo time · maximum range: 30 days.</span>
+        </div>}
+        {rangeError && activeTab === "visualizations" && <div className="error">{rangeError}</div>}
+        {error && <div className="error">{error}</div>}
+        {!data && !error && <div className="loading">Loading…</div>}
+        {(data || currentSummaries.length > 0 || stations.length > 0) && (
+          <main className="dashboard-page-content">
+            {activeTab === "indicators" && <Indicators stations={stations} summaries={currentSummaries} />}
+            {activeTab === "current" && (
+        <section className="summary current-section" aria-label="Latest readings">
+          <div className="section-heading">
+            <h2>Latest readings</h2>
+            <span className="section-updated">
+              {currentSummaries.length > 0 && <>Updated {formatObservedAt(currentSummaries.reduce((latest, summary) => summary.observed_at > latest ? summary.observed_at : latest, currentSummaries[0]!.observed_at))}</>}
+            </span>
+          </div>
+          <section className="source-selector source-selector-compact" aria-label="Sources and stations">
+            <div className="source-selector-title">
+              <div><h3>Sources and stations</h3><span>Choose which station series appear in the charts</span></div>
+              <div className="source-actions">
+                <button type="button" onClick={() => selectAllCurrentSources(true)}>All sources</button>
+                <button type="button" onClick={() => selectAllCurrentSources(false)}>No sources</button>
+                <button type="button" onClick={() => selectAllCurrentStations(true)}>All stations</button>
+                <button type="button" onClick={() => selectAllCurrentStations(false)}>No stations</button>
+              </div>
+            </div>
+            <div className="source-groups source-groups-compact">
+              {Array.from(stationsBySource, ([sourceId, sourceStations]) => {
+                const sourceEnabled = enabledSourceIdSet.has(sourceId);
+                const selectedCount = sourceStations.filter((station) => selectedStationIdSet.has(station.id)).length;
+                return <article className={`source-group source-group-compact${sourceEnabled ? " is-enabled" : " is-disabled"}`} key={sourceId}>
+                  <button className={`source-title-toggle${sourceEnabled ? " is-active" : ""}`} type="button"
+                    aria-pressed={sourceEnabled} onClick={() => toggleCurrentSource(sourceId, !sourceEnabled)}>
+                    <span className="source-status-dot" />
+                    <strong>{sourceLabel(sourceId)}</strong>
+                    <small>{sourceEnabled ? "Active" : "Disabled"}</small>
+                  </button>
+                  <div className="source-station-chips">
+                    {sourceStations.map((station) => {
+                      const selected = selectedStationIdSet.has(station.id);
+                      return <button className={`station-chip${selected ? " is-selected" : ""}`} type="button" key={station.id}
+                        aria-pressed={selected} disabled={!sourceEnabled}
+                        onClick={() => toggleCurrentStation(station.id, !selected)}>{station.name}</button>;
+                    })}
+                  </div>
+                  <span className="source-selection-count">{selectedCount} / {sourceStations.length} stations selected</span>
+                </article>;
+              })}
+              <article className="source-group source-group-compact source-monitor-card">
+                <div className="source-monitor-heading">
+                  <span className={`source-status-dot ${openMeteoIsFresh ? "is-online" : "is-offline"}`} />
+                  <strong>Open-Meteo</strong>
+                  <small>{openMeteoIsFresh ? "Receiving data" : "No fresh data"}</small>
+                </div>
+                <div className="open-meteo-status">
+                  {(() => {
+                    const openMeteoRows = openMeteoSummaries;
+                    if (openMeteoRows.length === 0) return <span>No recent observations received</span>;
+                    return openMeteoRows.map((summary) => {
+                      const available = EFFECTIVE_METRICS.filter((metric) => {
+                        const value = summary[metric.key as keyof CurrentSummary];
+                        return typeof value === "number" && Number.isFinite(value);
+                      }).length;
+                      return <div className="open-meteo-location" key={summary.location_id}>
+                        <strong>{summary.station_name}</strong>
+                        <span>{available}/10 fields received</span>
+                        <small>Observed: {formatObservedAt(summary.observed_at)}</small>
+                      </div>;
+                    });
+                  })()}
+                </div>
+                <span className="source-selection-count">Current model data is stored as its own historical series · forecast shown separately</span>
+              </article>
+            </div>
+          </section>
+          {effectiveCurrent.length > 0 && (
+            <section className="effective-current-section" aria-label="Consolidated current readings">
+              <div className="section-heading">
+                <h2>Consolidated current conditions</h2>
+                <span className="section-updated">Best valid value per variable</span>
+              </div>
+              <div className="effective-current-grid">
+                {effectiveCurrent.map((entry) => (
+                  <article className="latest-station-card effective-current-card" key={entry.location.id}>
+                    <header className="latest-station-header">
+                      <div>
+                        <h3>{entry.location.name}</h3>
+                        <span className="latest-source">Weather.com priority · Open-Meteo fallback</span>
+                      </div>
+                    </header>
+                    <dl className="latest-metric-grid">
+                      {EFFECTIVE_METRICS.map((metric) => {
+                        const reading = entry.values[metric.key];
+                        const numericValue = reading?.value ?? null;
+                        const uv = metric.key === "uv_index" && numericValue !== null ? uvInfo(numericValue) : null;
+                        const solar = metric.key === "solar_radiation" && numericValue !== null ? solarCategory(numericValue) : null;
+                        const color = solar?.color ?? uv?.color ?? (metric.key === "temperature" && numericValue !== null ? tempColor(numericValue) : undefined);
+                        return (
+                          <div className="latest-metric effective-current-metric" key={metric.key}>
+                            <dt>{metric.label}</dt>
+                            <dd style={{ color }}>
+                              {reading ? <>
+                                {numericValue!.toFixed(metric.decimals)}{reading.unit ? ` ${reading.unit}` : ""}
+                                {uv && <small> · {uv.label}</small>}
+                              </> : "–"}
+                            </dd>
+                            {reading && (
+                              <small className="effective-current-source">
+                                {sourceLabel(reading.source_id)}
+                                {reading.fallback && <span className="effective-fallback"> · fallback</span>}
+                                {" · "}{formatObservedAt(reading.observed_at)}
+                              </small>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+          {currentError && <p className="current-error">{currentError}</p>}
+          {currentLoading && <p className="empty-current">Loading…</p>}
+          {!currentLoading && !currentError && currentSummaries.length === 0 && <p className="empty-current">No current readings available</p>}
+          <NotificationSettings onError={setError} />
+        </section>
+            )}
+            {activeTab === "visualizations" && (
+              <>
+                <section className="graphic-section" aria-label="Visualizations">
+                  <h2 className="major-section-title">Visualizações</h2>
+                  <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
+                </section>
+                <DataExport stations={stations} />
+              </>
+            )}
+          </main>
+        )}
+      </div>
     </div>
   );
 }
-function bearingGlyph(deg: number): string { const d = ((deg % 360) + 360) % 360; if (d >= 337.5 || d < 22.5) return "↓"; if (d < 67.5) return "↙"; if (d < 112.5) return "←"; if (d < 157.5) return "↖"; if (d < 202.5) return "↑"; if (d < 247.5) return "↗"; if (d < 292.5) return "→"; return "↘"; }
-function pressureTrendArrow(trend: string): string { return trend === "rising" ? "↗" : trend === "falling" ? "↘" : "→"; }
-function pressureTrendLabel(trend: string): string { return trend === "rising" ? "Rising" : trend === "falling" ? "Falling" : "Stable"; }
