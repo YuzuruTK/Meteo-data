@@ -100,14 +100,14 @@ export async function getDashboardSummaries(
   const result = await db
     .prepare(
       `SELECT
-         ds.location_id, wl.source_id, ds.station_name, ds.observed_at,
-         temperature, solar_radiation, humidity, pressure,
-         wind_speed, wind_direction, wind_gust,
-         precipitation_rate, precipitation_total,
-         uv_index, cloud_cover, visibility, updated_at
-       FROM dashboard_summary ds
-       JOIN weather_locations wl ON wl.id = ds.location_id
-       ORDER BY ds.station_name ASC`,
+         l.location_id, wl.source_id, wl.name AS station_name, l.observed_at,
+         l.temperature, l.solar_radiation, l.humidity, l.pressure,
+         l.wind_speed, l.wind_direction, l.wind_gust,
+         l.precipitation_rate, l.precipitation_total,
+         l.uv_index, l.cloud_cover, l.visibility, l.updated_at
+       FROM latest_weather_observations l
+       JOIN weather_locations wl ON wl.id = l.location_id
+       ORDER BY wl.name ASC`,
     )
     .all<DashboardSummaryRow>();
   return result.results ?? [];
