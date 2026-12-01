@@ -130,7 +130,7 @@ export default function App() {
   const hours = appliedRange
     ? Math.max(1, Math.ceil((Date.parse(appliedRange.end) - Date.parse(appliedRange.start)) / 3_600_000))
     : rangePreset === "custom" ? 24 : Number(rangePreset);
-  const granularity = hours <= 48 ? "5m" : "1h";
+  const granularity: "5m" = "5m";
   const [data, setData] = useState<AggregateResponse | null>(null);
   const [aggregateLoading, setAggregateLoading] = useState(true);
   const [currentSummaries, setCurrentSummaries] = useState<CurrentSummary[]>([]);
@@ -527,7 +527,7 @@ export default function App() {
         </section>
         <section className="table-section" aria-label="Table with data">
           <h2 className="major-section-title">Table with data</h2>
-          <section className="chart-card secondary-data"><h2>{data?.filters.granularity === "5m" ? "Recent observations" : "Latest hourly averages"}</h2><div className="table-wrap"><table><thead><tr><th>Station</th><th>Hour</th>{SUMMARY_VARIABLES.map((v) => <th key={v.key}>{v.label}</th>)}</tr></thead><tbody>{data?.rows.slice().sort((a, b) => b.hour.localeCompare(a.hour)).slice(0, visibleStationIds.length * 2).map((row, i) => <tr key={i}><td>{stationLabels.get(row.station_id) ?? stationNames.get(row.station_id) ?? row.station_id}</td><td>{formatHour(row.hour)}</td>{SUMMARY_VARIABLES.map((v) => <td key={v.key}>{row[v.key as keyof AggregateResponse["rows"][number]] !== null ? Number(row[v.key as keyof AggregateResponse["rows"][number]]).toFixed(1) : "–"}</td>)}</tr>)}</tbody></table></div></section>
+          <section className="chart-card secondary-data"><h2>{"5-minute aligned observations"}</h2><div className="table-wrap"><table><thead><tr><th>Station</th><th>Hour</th>{SUMMARY_VARIABLES.map((v) => <th key={v.key}>{v.label}</th>)}</tr></thead><tbody>{data?.rows.slice().sort((a, b) => b.hour.localeCompare(a.hour)).slice(0, visibleStationIds.length * 2).map((row, i) => <tr key={i}><td>{stationLabels.get(row.station_id) ?? stationNames.get(row.station_id) ?? row.station_id}</td><td>{formatHour(row.hour)}</td>{SUMMARY_VARIABLES.map((v) => <td key={v.key}>{row[v.key as keyof AggregateResponse["rows"][number]] !== null ? Number(row[v.key as keyof AggregateResponse["rows"][number]]).toFixed(1) : "–"}</td>)}</tr>)}</tbody></table></div></section>
         </section>
       </main>}
     </div>
