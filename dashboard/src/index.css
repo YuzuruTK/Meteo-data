@@ -268,3 +268,11 @@ td:last-child, th:last-child { text-align: right; }
   .chart-card { padding: 12px; }
   .chart-wrap, .chart-wrap-primary { height: 250px; }
 }
+
+/* --- Consolidated cross-source current conditions --- */
+.effective-current-section { margin: 0 0 24px; }
+.effective-current-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.effective-current-card { border-color: #cbd8e3; }
+.effective-current-metric { padding-bottom: 4px; border-bottom: 1px solid #f0f2f4; }
+.effective-current-source { display: block; margin-top: 2px; color: #7b8794; font-size: 0.62rem; line-height: 1.25; overflow-wrap: anywhere; }
+.effective-fallback { color: #946200; font-weight: 700; }
