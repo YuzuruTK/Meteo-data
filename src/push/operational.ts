@@ -121,7 +121,7 @@ export async function runOperationalAlerts(
       // If every location failed, the source-level notification already
       // describes the outage. Station states are still updated silently so
       // recovery does not fan out into duplicate notifications.
-      if (allFailed) continue;
+      if (allFailed || sourceTransition.transitionedOnline) continue;
       if (transition.transitionedOffline) {
         await send("📡 Weather station offline", `${location.name} has failed for ${FAILURE_THRESHOLD} consecutive collection cycles.`, `station:${source.id}:${location.id}`);
       } else if (transition.transitionedOnline) {
