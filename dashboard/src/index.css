@@ -425,3 +425,51 @@ td:last-child, th:last-child { text-align: right; }
   .dashboard-main>.header{align-items:flex-start}
 }
 @media(max-width:390px){.sidebar-tab{flex-direction:column;gap:2px;font-size:.68rem}.sidebar-tab-icon{font-size:.95rem}}
+
+
+/* --- Indicators: operational health and environmental analysis --- */
+.indicators-page{display:grid;gap:18px;min-width:0}
+.indicator-intro{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 18px;margin-top:4px}
+.indicator-intro h2{margin:0;color:#1f2933;font-size:1.25rem}
+.indicator-intro p{margin:4px 0 0;color:#7b8794;font-size:.8rem}
+.indicator-intro>span{padding:5px 9px;border:1px solid #dfe5eb;border-radius:14px;background:#fff;color:#64748b;font-size:.7rem}
+.indicator-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.indicator-metric{display:grid;gap:5px;min-width:0;padding:15px;border:1px solid #dfe5eb;border-radius:10px;background:#fff}
+.indicator-metric>span{color:#64748b;font-size:.76rem}
+.indicator-metric>strong{color:#1f2933;font-size:1.45rem;line-height:1.2;overflow-wrap:anywhere}
+.indicator-metric>small{color:#8793a0;font-size:.7rem}
+.indicator-section-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;margin-top:8px}
+.indicator-section-heading h3{margin:0;color:#334e68;font-size:1rem}
+.indicator-section-heading>span{color:#8793a0;font-size:.72rem}
+.indicator-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.indicator-panel{min-width:0;padding:14px;border:1px solid #dfe5eb;border-radius:10px;background:#fff}
+.indicator-panel>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px}
+.indicator-panel>header strong{color:#334e68;font-size:.85rem}
+.indicator-panel>header small{color:#8793a0;font-size:.68rem}
+.indicator-status{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:.7rem;font-weight:700}
+.indicator-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#94a3b8}
+.indicator-status.is-online{color:#15803d}.indicator-status.is-online:before{background:#16a34a}
+.indicator-status.is-delayed{color:#b45309}.indicator-status.is-delayed:before{background:#f59e0b}
+.indicator-status.is-offline{color:#b91c1c}.indicator-status.is-offline:before{background:#dc2626}
+.indicator-source-availability{display:flex;align-items:baseline;gap:7px}
+.indicator-source-availability strong{font-size:1.45rem;color:#1f2933}
+.indicator-source-availability small,.indicator-panel>small{color:#8793a0;font-size:.68rem}
+.indicator-progress{height:7px;margin:8px 0;border-radius:8px;background:#edf1f5;overflow:hidden}
+.indicator-progress span{display:block;height:100%;border-radius:8px;background:#2782b9}
+.indicator-table-wrap{overflow-x:auto;border:1px solid #dfe5eb;border-radius:10px;background:#fff}
+.indicator-table{min-width:660px;margin:0;font-size:.76rem}
+.indicator-table th{position:static;background:#f4f7fa;color:#64748b;font-size:.7rem}
+.indicator-table td,.indicator-table th{padding:9px 11px;border:0;border-bottom:1px solid #edf0f3;text-align:left;white-space:nowrap}
+.indicator-table tr:last-child td{border-bottom:0}
+.indicator-table td:nth-child(4){text-align:right}
+.indicator-environment-intro{margin-top:18px;padding-top:18px;border-top:1px solid #dfe5eb}
+.indicator-analysis-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:12px}
+.indicator-profile-panel .echart-container{height:290px;min-height:250px}
+.indicator-period-list{display:grid;gap:15px;margin:18px 0}
+.indicator-period{display:grid;grid-template-columns:76px minmax(50px,1fr) 94px;align-items:center;gap:9px;color:#52606d;font-size:.72rem}
+.indicator-period .indicator-progress{margin:0}
+.indicator-period strong{text-align:right;color:#334e68;font-size:.7rem}
+.indicator-muted{display:block;color:#8793a0;font-size:.7rem;line-height:1.5}
+.indicator-disclaimer{margin:0;color:#8793a0;font-size:.72rem;line-height:1.5}
+@media(max-width:850px){.indicator-analysis-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.indicator-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.indicator-correlations{grid-template-columns:1fr}.indicator-metric{padding:12px}.indicator-metric>strong{font-size:1.2rem}.indicator-period{grid-template-columns:68px minmax(40px,1fr) 88px}}
