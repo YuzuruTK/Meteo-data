@@ -4,6 +4,10 @@ import { sendPushNotifications, type PushSendOptions } from "./send";
 
 const FAILURE_THRESHOLD = 3;
 
+function isUnhealthy(request: RequestAttempt): boolean {
+  return request.status === "failed" || request.stored === false;
+}
+
 interface OperationalState {
   entity_key: string;
   consecutive_failures: number;
@@ -90,14 +94,14 @@ export async function runOperationalAlerts(
     const sourceRequests = requests.filter((request) => request.source_id === source.id);
     if (sourceRequests.length === 0) continue;
 
-    const allFailed = sourceRequests.every((request) => request.status === "failed");
+    const allFailed = sourceRequests.every(isUnhealthy);
     const sourceName = source.id.replace(/[-_]/g, " ");
     const sourceTransition = await updateEntityState(
       db, `source:${source.id}`, "source", sourceName, allFailed, nowIso,
     );
 
     if (sourceTransition.transitionedOffline) {
-      await send("⚠️ Weather source offline", `${sourceName} has failed for ${FAILURE_THRESHOLD} consecutive collection cycles.`, `source:${source.id}`);
+      await send("⚠️ Weather source offline", `${sourceName} has not produced fresh data for ${FAILURE_THRESHOLD} consecutive collection cycles.`, `source:${source.id}`);
     } else if (sourceTransition.transitionedOnline) {
       await send("✅ Weather source recovered", `${sourceName} is responding to collection requests again.`, `source:${source.id}`);
     }
@@ -110,7 +114,7 @@ export async function runOperationalAlerts(
         `station:${source.id}:${location.id}`,
         "station",
         location.name,
-        attempt.status === "failed",
+        isUnhealthy(attempt),
         nowIso,
       );
 
