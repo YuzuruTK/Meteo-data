@@ -120,7 +120,6 @@ export default function App() {
   const [stations, setStations] = useState<Station[]>([]);
   const [selectedStationIds, setSelectedStationIds] = useState<string[] | null>(null);
   const [enabledSourceIds, setEnabledSourceIds] = useState<string[] | null>(null);
-  const [expandedSourceIds, setExpandedSourceIds] = useState<string[]>([]);
   const [rangePreset, setRangePreset] = useState("24");
   const [customStartDate, setCustomStartDate] = useState(() => {
     const date = new Date(); date.setDate(date.getDate() - 6); return localDateValue(date);
@@ -325,11 +324,6 @@ export default function App() {
   };
   const selectAllCurrentSources = (checked: boolean) => setEnabledSourceIds(checked ? null : []);
   const selectAllCurrentStations = (checked: boolean) => setSelectedStationIds(checked ? null : []);
-  const toggleSourceExpansion = (sourceId: string) => {
-    setExpandedSourceIds((current) => current.includes(sourceId)
-      ? current.filter((id) => id !== sourceId)
-      : [...current, sourceId]);
-  };
   return (
     <div className="app">
       <header className="header"><h1>Meteo Data Dashboard</h1><div className="controls">
