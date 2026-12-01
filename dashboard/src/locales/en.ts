@@ -208,4 +208,6 @@ export const en = {
   "Could not load the station list. Please try again.": "Could not load the station list. Please try again.",
   "Precipitation": "Precipitation",
   "Open-Meteo · model data": "Open-Meteo · model data",
+  "Could not load historical chart data. Please try again.": "Could not load historical chart data. Please try again.",
+  "Could not load the forecast. Please try again.": "Could not load the forecast. Please try again.",
 } as const;
