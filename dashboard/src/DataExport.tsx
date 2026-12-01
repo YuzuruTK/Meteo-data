@@ -53,15 +53,15 @@ export default function DataExport({ stations }: DataExportProps) {
     const date = new Date(); date.setDate(date.getDate() - 6); return localDateValue(date);
   });
   const [endDate, setEndDate] = useState(() => localDateValue(new Date()));
-  const [sourceIds, setSourceIds] = useState<string[]>([]);
-  const [stationIds, setStationIds] = useState<string[]>([]);
+  const [sourceIds, setSourceIds] = useState<string[] | null>(null);
+  const [stationIds, setStationIds] = useState<string[] | null>(null);
   const [fieldKeys, setFieldKeys] = useState<string[]>(FIELDS.map((field) => String(field.key)));
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultCount, setResultCount] = useState<number | null>(null);
 
   const sources = useMemo(() => Array.from(new Set(stations.map((station) => station.source_id))), [stations]);
-  const activeSourceIds = sourceIds.length > 0 ? sourceIds : sources;
+  const activeSourceIds = sourceIds ?? sources;
   const availableStations = useMemo(
     () => stations.filter((station) => activeSourceIds.includes(station.source_id)),
     [stations, activeSourceIds],
@@ -72,17 +72,17 @@ export default function DataExport({ stations }: DataExportProps) {
 
   const toggleSource = (id: string) => {
     setSourceIds((current) => {
-      const selected = new Set(current.length > 0 ? current : sources);
+      const selected = new Set(current ?? sources);
       if (selected.has(id)) selected.delete(id); else selected.add(id);
-      return selected.size === sources.length ? [] : Array.from(selected);
+      return selected.size === sources.length ? null : Array.from(selected);
     });
     setStationIds([]);
   };
   const toggleStation = (id: string) => {
     setStationIds((current) => {
-      const selected = new Set(current.length > 0 ? current : availableStations.map((station) => station.id));
+      const selected = new Set(current ?? availableStations.map((station) => station.id));
       if (selected.has(id)) selected.delete(id); else selected.add(id);
-      return selected.size === availableStations.length ? [] : Array.from(selected);
+      return selected.size === availableStations.length ? null : Array.from(selected);
     });
   };
   const toggleField = (key: string) => setFieldKeys((current) =>
@@ -157,13 +157,13 @@ export default function DataExport({ stations }: DataExportProps) {
       </div>
       <div className="data-export-card">
         <div className="export-filter-block">
-          <div className="export-block-heading"><h3>Sources</h3><div><button type="button" onClick={() => { setSourceIds([]); setStationIds([]); }}>All</button><button type="button" onClick={() => { setSourceIds([]); setStationIds([]); }}>Reset</button></div></div>
+          <div className="export-block-heading"><h3>Sources</h3><div><button type="button" onClick={() => { setSourceIds(null); setStationIds(null); }}>All</button><button type="button" onClick={() => { setSourceIds([]); setStationIds([]); }}>Reset</button></div></div>
           <div className="export-chip-list">
             {sources.map((id) => <button type="button" key={id} className={activeSourceIds.includes(id) ? "export-chip selected" : "export-chip"} aria-pressed={activeSourceIds.includes(id)} onClick={() => toggleSource(id)}>{sourceLabel(id)}</button>)}
           </div>
         </div>
         <div className="export-filter-block">
-          <div className="export-block-heading"><h3>Stations</h3><div><button type="button" onClick={() => setStationIds([])}>All</button><button type="button" onClick={() => setStationIds(availableStations.map((station) => station.id).slice(0, 0))}>None</button></div></div>
+          <div className="export-block-heading"><h3>Stations</h3><div><button type="button" onClick={() => setStationIds(null)}>All</button><button type="button" onClick={() => setStationIds([])}>None</button></div></div>
           <div className="export-chip-list">
             {availableStations.map((station) => <button type="button" key={station.id} className={selectedStationIds.includes(station.id) ? "export-chip selected" : "export-chip"} aria-pressed={selectedStationIds.includes(station.id)} onClick={() => toggleStation(station.id)}>{station.name}</button>)}
             {availableStations.length === 0 && <span className="export-muted">Select a source to see its stations.</span>}
