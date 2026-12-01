@@ -127,7 +127,7 @@ export default function PeriodComparison({
     const values = new Map<string, number | null>();
     for (const station of selectedStations) {
       const samples = grouped.get(station.id) ?? [];
-      if (samples.length > 1) {
+      if (hours <= 48) {
         values.set(station.id, deriveAccumulatedPrecipitation(samples).value);
         continue;
       }
@@ -255,6 +255,7 @@ export default function PeriodComparison({
             {latestHour && <> · {t("Data through")} {formatHour(latestHour)}</>}
           </p>
           <p className="period-context period-context-note">{t("Rolling window, not a calendar day.")}</p>
+          {hours > 48 && <p className="period-context period-context-note">Long-range rainfall total is estimated from hourly average precipitation rates.</p>}
         </div>
         <span className="peer-baseline">{t("Baseline: average of the other selected stations from the same source")}</span>
       </div>
