@@ -357,48 +357,60 @@ export default function App() {
               {currentSummaries.length > 0 && <>Updated {formatObservedAt(currentSummaries.reduce((latest, summary) => summary.observed_at > latest ? summary.observed_at : latest, currentSummaries[0]!.observed_at))}</>}
             </span>
           </div>
-          <fieldset className="source-selector">
-            <legend>Sources and stations</legend>
-            <div className="source-filter-heading">
-              <strong>Active sources</strong>
-              <span>{enabledSourceIdSet.size} of {stationsBySource.size} enabled</span>
-            </div>
-            <div className="source-actions">
-              <button type="button" onClick={() => selectAllCurrentSources(true)}>Enable all sources</button>
-              <button type="button" onClick={() => selectAllCurrentSources(false)}>Disable all sources</button>
-            </div>
-            <div className="source-groups">
-              {Array.from(stationsBySource, ([sourceId, sourceStations]) => {
-                const sourceEnabled = enabledSourceIdSet.has(sourceId);
-                const expanded = expandedSourceIds.includes(sourceId);
-                const selectedCount = sourceStations.filter((station) => selectedStationIdSet.has(station.id)).length;
-                return <div className={`source-group${sourceEnabled ? " is-enabled" : " is-disabled"}`} key={sourceId}>
-                  <div className="source-parent-row">
-                    <label className={`source-option source-parent${sourceEnabled ? " is-selected" : ""}`}>
-                      <input type="checkbox" checked={sourceEnabled} onChange={(event) => toggleCurrentSource(sourceId, event.target.checked)} />
-                      <span>{sourceLabel(sourceId)}</span>
-                    </label>
-                    <button className="source-expand" type="button" aria-expanded={expanded} onClick={() => toggleSourceExpansion(sourceId)}>
-                      {expanded ? "Hide" : "Stations"} ({selectedCount}/{sourceStations.length})
-                    </button>
-                  </div>
-                  {expanded && <div className="source-stations">
-                    {sourceStations.map((station) => <label className={`source-option source-child${selectedStationIdSet.has(station.id) ? " is-selected" : ""}`} key={station.id}>
-                      <input type="checkbox" checked={selectedStationIdSet.has(station.id)} onChange={(event) => toggleCurrentStation(station.id, event.target.checked)} />
-                      <span>{station.name}</span>
-                    </label>)}
-                  </div>}
-                </div>;
-              })}
-            </div>
-            <div className="station-filter-actions">
-              <strong>Selected stations</strong>
+          <section className="source-selector source-selector-compact" aria-label="Sources and stations">
+            <div className="source-selector-title">
+              <div><h3>Sources and stations</h3><span>Choose which station series appear in the charts</span></div>
               <div className="source-actions">
-                <button type="button" onClick={() => selectAllCurrentStations(true)}>Select all stations</button>
-                <button type="button" onClick={() => selectAllCurrentStations(false)}>Deselect all stations</button>
+                <button type="button" onClick={() => selectAllCurrentSources(true)}>All sources</button>
+                <button type="button" onClick={() => selectAllCurrentSources(false)}>No sources</button>
+                <button type="button" onClick={() => selectAllCurrentStations(true)}>All stations</button>
+                <button type="button" onClick={() => selectAllCurrentStations(false)}>No stations</button>
               </div>
             </div>
-          </fieldset>
+            <div className="source-groups source-groups-compact">
+              {Array.from(stationsBySource, ([sourceId, sourceStations]) => {
+                const sourceEnabled = enabledSourceIdSet.has(sourceId);
+                const selectedCount = sourceStations.filter((station) => selectedStationIdSet.has(station.id)).length;
+                return <article className={`source-group source-group-compact${sourceEnabled ? " is-enabled" : " is-disabled"}`} key={sourceId}>
+                  <button className={`source-title-toggle${sourceEnabled ? " is-active" : ""}`} type="button"
+                    aria-pressed={sourceEnabled} onClick={() => toggleCurrentSource(sourceId, !sourceEnabled)}>
+                    <span className="source-status-dot" />
+                    <strong>{sourceLabel(sourceId)}</strong>
+                    <small>{sourceEnabled ? "Active" : "Disabled"}</small>
+                  </button>
+                  <div className="source-station-chips">
+                    {sourceStations.map((station) => {
+                      const selected = selectedStationIdSet.has(station.id);
+                      return <button className={`station-chip${selected ? " is-selected" : ""}`} type="button" key={station.id}
+                        aria-pressed={selected} disabled={!sourceEnabled}
+                        onClick={() => toggleCurrentStation(station.id, !selected)}>{station.name}</button>;
+                    })}
+                  </div>
+                  <span className="source-selection-count">{selectedCount} / {sourceStations.length} stations selected</span>
+                </article>;
+              })}
+              <article className="source-group source-group-compact source-monitor-card">
+                <div className="source-monitor-heading">
+                  <span className="source-status-dot is-info" />
+                  <strong>Open-Meteo</strong>
+                  <small>Current data · fallback</small>
+                </div>
+                <div className="open-meteo-status">
+                  {effectiveCurrent.length === 0 ? <span>No recent data available</span> : effectiveCurrent.map((entry) => {
+                    const readings = Object.values(entry.values).filter((reading) => reading?.source_id === "open-meteo-current");
+                    const available = Object.values(entry.values).filter((reading) => reading !== null).length;
+                    const latest = readings.reduce<string | null>((value, reading) => !value || reading!.observed_at > value ? reading!.observed_at : value, null);
+                    return <div className="open-meteo-location" key={entry.location.id}>
+                      <strong>{entry.location.name}</strong>
+                      <span>{readings.length} fallback values · {available}/10 fields available</span>
+                      {latest && <small>Latest: {formatObservedAt(latest)}</small>}
+                    </div>;
+                  })}
+                </div>
+                <span className="source-selection-count">Used when Weather.com data is missing or invalid</span>
+              </article>
+            </div>
+          </section>
           {effectiveCurrent.length > 0 && (
             <section className="effective-current-section" aria-label="Consolidated current readings">
               <div className="section-heading">
