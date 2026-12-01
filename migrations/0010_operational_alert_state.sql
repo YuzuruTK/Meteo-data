@@ -1,4 +1,4 @@
--- 0008_operational_alert_state
+-- 0010_operational_alert_state
 -- Persist collection health transitions to avoid repeated push notifications.
 CREATE TABLE IF NOT EXISTS operational_alert_state (
   entity_key TEXT PRIMARY KEY,
