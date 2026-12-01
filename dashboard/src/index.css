@@ -145,20 +145,60 @@ td:last-child, th:last-child { text-align: right; }
 .forecast-detail { font-size: 0.82rem; color: #52606d; margin-bottom: 2px; }
 .forecast-attribution { margin-top: 6px; font-size: 0.7rem; color: #9aa5b1; }
 
-/* --- Rain Alerts / Notification settings --- */
-.notification-card { margin-bottom: 20px; }
-.notification-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 0.9rem; }
-.notification-label { color: #52606d; }
-.notification-permission { font-weight: 600; color: #1f2933; }
-.notification-value { color: #1f2933; }
-.notification-actions { margin-top: 12px; }
-.notification-btn { padding: 8px 16px; border: none; border-radius: 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
-.notification-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.notification-btn.subscribe { background: #1e88e5; color: #fff; }
-.notification-btn.subscribe:hover:not(:disabled) { background: #1976d2; }
-.notification-btn.unsubscribe { background: #fdecea; color: #b00020; border: 1px solid #f5c6cb; }
-.notification-btn.unsubscribe:hover:not(:disabled) { background: #fbd5d3; }
-.notification-hint { margin-top: 10px; font-size: 0.8rem; color: #7b8794; }
+/* --- Shared current-readings and notification panels --- */
+.current-readings-section { margin: 0 0 22px; }
+.current-readings-heading { align-items: flex-start; }
+.current-readings-heading h2 { margin: 0; }
+.current-readings-description { margin: 4px 0 0; color: #7b8794; font-size: 0.82rem; line-height: 1.45; }
+.current-reading-groups { display: grid; gap: 16px; }
+.current-source-group { min-width: 0; }
+.current-source-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin: 0 0 9px; }
+.current-source-heading h3 { margin: 0; color: #3e4c59; font-size: 0.98rem; }
+.current-source-heading span { color: #7b8794; font-size: 0.74rem; }
+.current-station-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.current-reading-card { min-width: 0; padding: 14px; border: 1px solid #e4e7eb; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(16, 42, 67, 0.05); }
+.current-reading-card.is-stale { border-color: #e7d5ac; }
+.current-reading-card-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; padding-bottom: 9px; border-bottom: 1px solid #edf0f2; }
+.current-reading-card-header h4 { margin: 0; color: #1f2933; font-size: 0.96rem; }
+.current-reading-source { display: block; margin-top: 2px; color: #7b8794; font-size: 0.7rem; }
+.current-reading-status, .current-reading-insights span, .notification-state-pill { display: inline-flex; align-items: center; border-radius: 999px; font-size: 0.7rem; font-weight: 650; line-height: 1.3; }
+.current-reading-status { padding: 4px 8px; background: #edf7f0; color: #276749; }
+.current-reading-status.is-stale { background: #fff5df; color: #805b16; }
+.current-reading-status.is-empty { background: #f0f2f4; color: #65727e; }
+.current-reading-time { margin: 8px 0 0; color: #7b8794; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+.current-reading-insights { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.current-reading-insights span { padding: 5px 8px; background: #f1f5f8; color: #425466; }
+.current-reading-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 12px 0 0; }
+.current-reading-metric { min-width: 0; padding-top: 7px; border-top: 1px solid #edf0f2; }
+.current-reading-metric dt { color: #7b8794; font-size: 0.69rem; line-height: 1.25; }
+.current-reading-metric dd { margin: 2px 0 0; color: #1f2933; font-size: 0.92rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.current-reading-empty { margin: 12px 0 0; color: #7b8794; font-size: 0.8rem; line-height: 1.45; }
+
+.notification-card { display: grid; gap: 14px; margin: 20px 0; padding: 16px; border: 1px solid #e4e7eb; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(16, 42, 67, 0.05); }
+.notification-header, .notification-heading, .notification-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.notification-heading { justify-content: flex-start; min-width: 0; }
+.notification-icon { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 10px; background: #edf5fb; color: #1769aa; font-size: 1.2rem; }
+.notification-heading h2 { margin: 0; color: #1f2933; font-size: 1rem; }
+.notification-heading p { margin: 3px 0 0; color: #7b8794; font-size: 0.78rem; line-height: 1.4; }
+.notification-state-pill { padding: 5px 9px; background: #f0f2f4; color: #52606d; white-space: nowrap; }
+.notification-state-pill.is-subscribed { background: #edf7f0; color: #276749; }
+.notification-state-pill.is-unsupported { background: #f0f2f4; color: #65727e; }
+.notification-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 12px 0; border-top: 1px solid #edf0f2; border-bottom: 1px solid #edf0f2; }
+.notification-detail { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.notification-detail > span { color: #7b8794; font-size: 0.72rem; }
+.notification-detail strong { color: #3e4c59; font-size: 0.84rem; overflow-wrap: anywhere; }
+.notification-permission.is-denied { color: #a33a32; }
+.notification-permission.is-granted { color: #276749; }
+.notification-footer { align-items: center; }
+.notification-hint { margin: 0; color: #7b8794; font-size: 0.76rem; line-height: 1.4; }
+.notification-btn { min-height: 36px; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; font: inherit; font-size: 0.82rem; font-weight: 650; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.notification-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.notification-btn.subscribe { background: #1769aa; color: #fff; }
+.notification-btn.subscribe:hover:not(:disabled) { background: #145989; }
+.notification-btn.unsubscribe { border-color: #e4e7eb; background: #f7f8fa; color: #52606d; }
+.notification-btn.unsubscribe:hover:not(:disabled) { border-color: #cbd2d9; background: #eef1f4; }
+.notification-notice, .notification-blocked-hint { margin: 0; padding: 10px 12px; border-radius: 8px; background: #f5f7fa; color: #52606d; font-size: 0.8rem; line-height: 1.45; }
+.notification-blocked-hint { background: #fff6e5; color: #805b16; }
 
 /* Wind panel */
 .wind-row { display: flex; flex-wrap: wrap; gap: 24px; }
@@ -268,15 +308,6 @@ td:last-child, th:last-child { text-align: right; }
   .chart-card { padding: 12px; }
   .chart-wrap, .chart-wrap-primary { height: 250px; }
 }
-
-/* --- Consolidated cross-source current conditions --- */
-.effective-current-section { margin: 0 0 24px; }
-.effective-current-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
-.effective-current-card { border-color: #cbd8e3; }
-.effective-current-metric { padding-bottom: 4px; border-bottom: 1px solid #f0f2f4; }
-.effective-current-source { display: block; margin-top: 2px; color: #7b8794; font-size: 0.62rem; line-height: 1.25; overflow-wrap: anywhere; }
-.effective-fallback { color: #946200; font-weight: 700; }
-
 
 /* Shared time-range controls and responsive ECharts panels. */
 .custom-range-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:-6px 0 18px;padding:12px 14px;border:1px solid #d9e0e7;border-radius:10px;background:#fff}
@@ -473,3 +504,13 @@ td:last-child, th:last-child { text-align: right; }
 .indicator-disclaimer{margin:0;color:#8793a0;font-size:.72rem;line-height:1.5}
 @media(max-width:850px){.indicator-analysis-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.indicator-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.indicator-correlations{grid-template-columns:1fr}.indicator-metric{padding:12px}.indicator-metric>strong{font-size:1.2rem}.indicator-period{grid-template-columns:68px minmax(40px,1fr) 88px}}
+
+@media (max-width: 760px) {
+  .current-station-grid { grid-template-columns: minmax(0, 1fr); }
+  .notification-details { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .notification-card { padding: 12px; }
+  .notification-footer { align-items: stretch; }
+  .notification-btn { width: 100%; }
+}
