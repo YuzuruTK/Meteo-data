@@ -102,7 +102,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     const option=baseOption(times,"°C",series);
-    option.legend={type:"scroll",top:4,left:8,right:8,data:[...stations.map(station=>station.name),forecastLabel],textStyle:{fontSize:11}};
+    option.legend={type:"scroll",top:4,left:8,right:8,data:[...stations.map(station=>station.name),...(forecastValues.some(value=>value!==null)?[forecastLabel]:[])],textStyle:{fontSize:11}};
     return option;
   },[stations,times,byStation,forecastMap,forecastLabel]);
   const chartOptions=[
