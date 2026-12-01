@@ -23,8 +23,6 @@ const FIELDS: { key: keyof AggregateRow; label: string; group: string }[] = [
   { key: "precipitation_total_avg", label: "Precipitation total (mm)", group: "Precipitation" },
   { key: "uv_index_avg", label: "UV index average", group: "UV" },
   { key: "uv_index_max", label: "UV index maximum", group: "UV" },
-  { key: "cloud_cover_avg", label: "Cloud cover average (%)", group: "Cloud cover" },
-  { key: "visibility_avg", label: "Visibility average (m)", group: "Visibility" },
 ];
 
 function localDateValue(date: Date): string {
