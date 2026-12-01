@@ -396,16 +396,21 @@ export default function App() {
                   <small>Current data · fallback</small>
                 </div>
                 <div className="open-meteo-status">
-                  {effectiveCurrent.length === 0 ? <span>No recent data available</span> : effectiveCurrent.map((entry) => {
-                    const readings = Object.values(entry.values).filter((reading) => reading?.source_id === "open-meteo-current");
-                    const available = Object.values(entry.values).filter((reading) => reading !== null).length;
-                    const latest = readings.reduce<string | null>((value, reading) => !value || reading!.observed_at > value ? reading!.observed_at : value, null);
-                    return <div className="open-meteo-location" key={entry.location.id}>
-                      <strong>{entry.location.name}</strong>
-                      <span>{readings.length} fallback values · {available}/10 fields available</span>
-                      {latest && <small>Latest: {formatObservedAt(latest)}</small>}
-                    </div>;
-                  })}
+                  {(() => {
+                    const openMeteoRows = currentSummaries.filter((summary) => summary.source_id === "open-meteo-current");
+                    if (openMeteoRows.length === 0) return <span>No recent observations received</span>;
+                    return openMeteoRows.map((summary) => {
+                      const available = EFFECTIVE_METRICS.filter((metric) => {
+                        const value = summary[metric.key as keyof CurrentSummary];
+                        return typeof value === "number" && Number.isFinite(value);
+                      }).length;
+                      return <div className="open-meteo-location" key={summary.location_id}>
+                        <strong>{summary.station_name}</strong>
+                        <span>{available}/10 fields received</span>
+                        <small>Observed: {formatObservedAt(summary.observed_at)}</small>
+                      </div>;
+                    });
+                  })()}
                 </div>
                 <span className="source-selection-count">Used when Weather.com data is missing or invalid</span>
               </article>
