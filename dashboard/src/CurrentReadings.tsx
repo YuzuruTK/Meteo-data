@@ -1,6 +1,7 @@
 import type { CurrentSummary, Station } from "./types";
 import { formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
 import { sourceLabel } from "./source";
+import { useI18n } from "./i18n";
 
 interface CurrentReadingsProps {
   stations: Station[];
@@ -22,10 +23,11 @@ const METRICS = [
   { key: "uv_index", label: "UV index", unit: "", decimals: 1 },
 ] as const;
 
-function formatObservedAt(value: string): string {
+function formatObservedAt(value: string, locale: "pt-BR" | "en" | "es"): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("pt-BR", {
+  const intlLocale = locale === "pt-BR" ? "pt-BR" : locale === "es" ? "es-ES" : "en-US";
+  return date.toLocaleString(intlLocale, {
     timeZone: "America/Sao_Paulo",
     day: "2-digit",
     month: "2-digit",
@@ -41,6 +43,7 @@ function formatMetric(key: typeof METRICS[number]["key"], value: number, decimal
 }
 
 export default function CurrentReadings({ stations, summaries, loading, error }: CurrentReadingsProps) {
+  const { locale } = useI18n();
   const summaryByStation = new Map(summaries.map((summary) => [summary.location_id, summary]));
   const entries = stations.map((station) => ({
     id: station.id,
@@ -84,7 +87,7 @@ export default function CurrentReadings({ stations, summaries, loading, error }:
           </p>
         </div>
         {sharedTimestamp ? (
-          <span className="section-updated">All observations: {formatObservedAt(sharedTimestamp)}</span>
+          <span className="section-updated">All observations: {formatObservedAt(sharedTimestamp, locale)}</span>
         ) : summaries.length > 0 ? (
           <span className="section-updated">Observation time is shown on each station</span>
         ) : null}
@@ -136,7 +139,7 @@ export default function CurrentReadings({ stations, summaries, loading, error }:
                       <>
                         {!sharedTimestamp && (
                           <p className="current-reading-time">
-                            Observed: {formatObservedAt(summary.observed_at)}
+                            Observed: {formatObservedAt(summary.observed_at, locale)}
                           </p>
                         )}
                         {insights.length > 0 && (
@@ -160,7 +163,7 @@ export default function CurrentReadings({ stations, summaries, loading, error }:
                     ) : (
                       <p className="current-reading-empty">
                         {station.lastObservedAt
-                          ? `Latest record: ${formatObservedAt(station.lastObservedAt)} · values unavailable`
+                          ? `Latest record: ${formatObservedAt(station.lastObservedAt, locale)} · values unavailable`
                           : "No observation has been received for this station."}
                       </p>
                     )}
