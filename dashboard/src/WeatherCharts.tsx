@@ -48,7 +48,11 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     // Insert empty time buckets between observations so a total outage is also a visible break.
     if(ordered.length>1){
       const first=ordered[0]!.hour;
-      const parseUtc=(value:string)=>new Date(value.includes("T")?value:value.replace(" ","T")+":00Z").getTime();
+      const parseUtc=(value:string)=>{
+        const normalized=value.includes("T")?value:value.replace(" ","T");
+        const iso=normalized.length===16?`${normalized}:00Z`:/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(normalized)?normalized:`${normalized}Z`;
+        return new Date(iso).getTime();
+      };
       const start=parseUtc(first),end=parseUtc(latest);
       const step=granularity==="5m"?5*60_000:60*60_000;
       if(Number.isFinite(start)&&Number.isFinite(end)&&end>=start){
