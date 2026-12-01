@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { getHourlyAverages, getPrecipitationSamples, getRecentObservations, getStations } from "./aggregate";
 import { AGGREGATE_COLUMNS } from "./aggregate";
 import { getDashboardSummaries } from "./summary";
+import { getDailyIndicators } from "./indicators";
 import {
   COMPARISON_LOOKBACK_MINUTES,
   COMPARISON_TOLERANCE_MINUTES,
@@ -136,6 +137,12 @@ export async function handleApi(
       200,
       origin,
     );
+  }
+
+  if (pathMatches(url, "/api/indicators")) {
+    if (emergency.readOnlyEmergency) return emergencyResponse();
+    const indicators = await getDailyIndicators(db);
+    return json(indicators, 200, origin);
   }
 
   if (pathMatches(url, "/api/summary")) {
