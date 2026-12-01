@@ -28,18 +28,6 @@ const EFFECTIVE_METRICS = [
   { key: "visibility", label: "Visibility", decimals: 0 },
 ] as const;
 
-const LATEST_METRICS = [
-  { key: "temperature", label: "Temperature", unit: "°C", decimals: 1 },
-  { key: "solar_radiation", label: "Solar radiation", unit: "W/m²", decimals: 0 },
-  { key: "uv_index", label: "UV index", unit: "", decimals: 1 },
-  { key: "humidity", label: "Humidity", unit: "%", decimals: 0 },
-  { key: "precipitation_rate", label: "Precipitation rate", unit: "mm/h", decimals: 1 },
-  { key: "precipitation_total", label: "Precipitation total", unit: "mm", decimals: 1 },
-  { key: "pressure", label: "Pressure", unit: "hPa", decimals: 1 },
-  { key: "wind_speed", label: "Wind speed", unit: "km/h", decimals: 1 },
-  { key: "wind_direction", label: "Wind direction", unit: "°", decimals: 0 },
-] as const;
-
 function localDateValue(date: Date): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
