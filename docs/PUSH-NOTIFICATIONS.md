@@ -10,7 +10,9 @@ This project supports anonymous **Web Push** notifications so visitors can subsc
 4. The Worker evaluates the next 24 hours of Open-Meteo forecast data for low temperature, sharp temperature variation, rain probability, strong wind, wind gusts, high UV and heavy precipitation. Persistent state prevents repeated notifications for the same event.
 5. Subscriptions that return **404/410** (expired/gone) are automatically deleted from D1 to prevent database growth.
 
-## New database tables (`migrations/0002_push_subscriptions.sql\nmigrations/0006_forecast_alert_state.sql\nmigrations/0008_operational_alert_state.sql`)
+## New database tables (`migrations/0002_push_subscriptions.sql
+migrations/0006_forecast_alert_state.sql
+migrations/0008_operational_alert_state.sql`)
 
 - `push_subscriptions` — `endpoint` (PK), `p256dh`, `auth`, `created_at`.
 - `weather_alert_state` — legacy rain-transition state retained for compatibility.
