@@ -121,7 +121,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
   return <div className="weather-charts">
     <section className="chart-card chart-card-primary">
       <div className="chart-heading"><h2>Temperature (°C)</h2><span>{granularity==="5m"?"5-minute observations":"Hourly averages"}</span></div>
-      {empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={temperatureOption} label="Temperature time series" height={340}/>}
+      {loading?<p className="chart-empty">Loading chart data…</p>:empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={temperatureOption} label="Temperature time series" height={340}/>}
     </section>
     <section className="weather-chart-grid">
       {chartOptions.map(chart=><article className="chart-card" key={chart.title}><h2>{chart.title}{chart.unit?` (${chart.unit})`:""}</h2>{loading?<p className="chart-empty">Loading chart data…</p>:empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={chart.option} label={chart.title}/>}</article>)}
