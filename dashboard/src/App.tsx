@@ -3,10 +3,11 @@ import WeatherCharts from "./WeatherCharts";
 import Indicators from "./Indicators";
 import DataExport from "./DataExport";
 import NotificationSettings from "./NotificationSettings";
+import CurrentReadings from "./CurrentReadings";
 import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
 import { sourceLabel } from "./source";
-import type { AggregateResponse, CurrentSummary, EffectiveCurrentLocation, ForecastResponse, PrecipitationSample, Station } from "./types";
+import type { AggregateResponse, CurrentSummary, ForecastResponse, PrecipitationSample, Station } from "./types";
 
 const HOUR_OPTIONS = [
   { value: "24", label: "Last 24 hours" },
@@ -41,37 +42,6 @@ function dateRangeToUtc(startDate: string, endDate: string): { start: string; en
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
-function formatObservedAt(observedAt: string): string {
-  const date = new Date(observedAt);
-  if (Number.isNaN(date.getTime())) return observedAt;
-  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-}
-
-interface Category { label: string; color: string; }
-const UV_TIERS: { max: number; label: string; color: string }[] = [
-  { max: 2, label: "Low", color: "#4caf50" }, { max: 5, label: "Moderate", color: "#ffb300" },
-  { max: 7, label: "High", color: "#fb8c00" }, { max: 10, label: "Very High", color: "#e53935" },
-  { max: Infinity, label: "Extreme", color: "#7e57c2" },
-];
-function uvInfo(v: number): { label: string; color: string; index: number } {
-  let idx = 0;
-  for (let i = 0; i < UV_TIERS.length; i++) if (v <= UV_TIERS[i]!.max) { idx = i; break; }
-  const t = UV_TIERS[idx] ?? UV_TIERS[UV_TIERS.length - 1]!;
-  return { label: t.label, color: t.color, index: idx };
-}
-function solarCategory(v: number): Category {
-  if (v <= 100) return { label: "Very Low", color: "#90a4ae" };
-  if (v <= 300) return { label: "Low", color: "#42a5f5" };
-  if (v <= 600) return { label: "Moderate", color: "#ffb300" };
-  if (v <= 900) return { label: "High", color: "#fb8c00" };
-  return { label: "Very High", color: "#e53935" };
-}
-function tempColor(v: number): string {
-  if (v <= 0) return "#2196f3";
-  if (v < 15) return "#4caf50";
-  if (v < 25) return "#ffb300";
-  return "#e53935";
-}
 export default function App() {
   const [activeTab, setActiveTab] = useState<"indicators" | "current" | "visualizations">("current");
   const [stations, setStations] = useState<Station[]>([]);
@@ -91,7 +61,6 @@ export default function App() {
   const [data, setData] = useState<AggregateResponse | null>(null);
   const [aggregateLoading, setAggregateLoading] = useState(true);
   const [currentSummaries, setCurrentSummaries] = useState<CurrentSummary[]>([]);
-  const [effectiveCurrent, setEffectiveCurrent] = useState<EffectiveCurrentLocation[]>([]);
   const [currentLoading, setCurrentLoading] = useState(true);
   const [currentError, setCurrentError] = useState<string | null>(null);
   const [, setPrecipitationSamples] = useState<PrecipitationSample[]>([]);
@@ -128,7 +97,6 @@ export default function App() {
         }
         if (summaryResult.status === "fulfilled") {
           setCurrentSummaries(summaryResult.value.summaries);
-          setEffectiveCurrent(summaryResult.value.effectiveCurrent);
           setCurrentError(null);
         } else {
           setCurrentError(String(summaryResult.reason));
@@ -255,14 +223,6 @@ export default function App() {
   const selectedStations = useMemo(() => stations.filter((station) =>
     selectedStationIdSet.has(station.id) && enabledSourceIdSet.has(station.source_id),
   ), [stations, selectedStationIdSet, enabledSourceIdSet]);
-  const openMeteoSummaries = useMemo(
-    () => currentSummaries.filter((summary) => summary.source_id === "open-meteo-current"),
-    [currentSummaries],
-  );
-  const openMeteoIsFresh = openMeteoSummaries.some((summary) => {
-    const age = Date.now() - Date.parse(summary.observed_at);
-    return Number.isFinite(age) && age >= 0 && age <= 30 * 60_000;
-  });
   const toggleCurrentStation = (stationId: string, checked: boolean) => {
     const selectedIds = new Set(selectedStationIds ?? stations.map((station) => station.id));
     if (checked) selectedIds.add(stationId);
@@ -320,12 +280,12 @@ export default function App() {
             {activeTab === "indicators" && <Indicators stations={stations} summaries={currentSummaries} />}
             {activeTab === "current" && (
         <section className="summary current-section" aria-label="Latest readings">
-          <div className="section-heading">
-            <h2>Latest readings</h2>
-            <span className="section-updated">
-              {currentSummaries.length > 0 && <>Updated {formatObservedAt(currentSummaries.reduce((latest, summary) => summary.observed_at > latest ? summary.observed_at : latest, currentSummaries[0]!.observed_at))}</>}
-            </span>
-          </div>
+          <CurrentReadings
+            stations={stations}
+            summaries={currentSummaries}
+            loading={currentLoading}
+            error={currentError}
+          />
           <section className="source-selector source-selector-compact" aria-label="Sources and stations">
             <div className="source-selector-title">
               <div><h3>Sources and stations</h3><span>Choose which station series appear in the charts</span></div>
@@ -358,83 +318,8 @@ export default function App() {
                   <span className="source-selection-count">{selectedCount} / {sourceStations.length} stations selected</span>
                 </article>;
               })}
-              <article className="source-group source-group-compact source-monitor-card">
-                <div className="source-monitor-heading">
-                  <span className={`source-status-dot ${openMeteoIsFresh ? "is-online" : "is-offline"}`} />
-                  <strong>Open-Meteo</strong>
-                  <small>{openMeteoIsFresh ? "Receiving data" : "No fresh data"}</small>
-                </div>
-                <div className="open-meteo-status">
-                  {(() => {
-                    const openMeteoRows = openMeteoSummaries;
-                    if (openMeteoRows.length === 0) return <span>No recent observations received</span>;
-                    return openMeteoRows.map((summary) => {
-                      const available = EFFECTIVE_METRICS.filter((metric) => {
-                        const value = summary[metric.key as keyof CurrentSummary];
-                        return typeof value === "number" && Number.isFinite(value);
-                      }).length;
-                      return <div className="open-meteo-location" key={summary.location_id}>
-                        <strong>{summary.station_name}</strong>
-                        <span>{available}/10 fields received</span>
-                        <small>Observed: {formatObservedAt(summary.observed_at)}</small>
-                      </div>;
-                    });
-                  })()}
-                </div>
-                <span className="source-selection-count">Current model data is stored as its own historical series · forecast shown separately</span>
-              </article>
             </div>
           </section>
-          {effectiveCurrent.length > 0 && (
-            <section className="effective-current-section" aria-label="Consolidated current readings">
-              <div className="section-heading">
-                <h2>Consolidated current conditions</h2>
-                <span className="section-updated">Best valid value per variable</span>
-              </div>
-              <div className="effective-current-grid">
-                {effectiveCurrent.map((entry) => (
-                  <article className="latest-station-card effective-current-card" key={entry.location.id}>
-                    <header className="latest-station-header">
-                      <div>
-                        <h3>{entry.location.name}</h3>
-                        <span className="latest-source">Weather.com priority · Open-Meteo fallback</span>
-                      </div>
-                    </header>
-                    <dl className="latest-metric-grid">
-                      {EFFECTIVE_METRICS.map((metric) => {
-                        const reading = entry.values[metric.key];
-                        const numericValue = reading?.value ?? null;
-                        const uv = metric.key === "uv_index" && numericValue !== null ? uvInfo(numericValue) : null;
-                        const solar = metric.key === "solar_radiation" && numericValue !== null ? solarCategory(numericValue) : null;
-                        const color = solar?.color ?? uv?.color ?? (metric.key === "temperature" && numericValue !== null ? tempColor(numericValue) : undefined);
-                        return (
-                          <div className="latest-metric effective-current-metric" key={metric.key}>
-                            <dt>{metric.label}</dt>
-                            <dd style={{ color }}>
-                              {reading ? <>
-                                {numericValue!.toFixed(metric.decimals)}{reading.unit ? ` ${reading.unit}` : ""}
-                                {uv && <small> · {uv.label}</small>}
-                              </> : "–"}
-                            </dd>
-                            {reading && (
-                              <small className="effective-current-source">
-                                {sourceLabel(reading.source_id)}
-                                {reading.fallback && <span className="effective-fallback"> · fallback</span>}
-                                {" · "}{formatObservedAt(reading.observed_at)}
-                              </small>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </dl>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-          {currentError && <p className="current-error">{currentError}</p>}
-          {currentLoading && <p className="empty-current">Loading…</p>}
-          {!currentLoading && !currentError && currentSummaries.length === 0 && <p className="empty-current">No current readings available</p>}
           <NotificationSettings onError={setError} />
         </section>
             )}
