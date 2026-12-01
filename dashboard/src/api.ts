@@ -1,4 +1,4 @@
-import type { AggregateResponse, CurrentSummary, EffectiveCurrentLocation, PrecipitationResponse, Station } from "./types";
+import type { AggregateResponse, CurrentSummary, DailyIndicatorResponse, EffectiveCurrentLocation, PrecipitationResponse, Station } from "./types";
 
 const API_BASE = "/api";
 
@@ -8,6 +8,12 @@ export async function fetchStations(hours?: number): Promise<Station[]> {
   if (!res.ok) throw new Error(`Failed to load stations: ${res.status}`);
   const data = (await res.json()) as { stations: Station[] };
   return data.stations ?? [];
+}
+
+export async function fetchIndicators(): Promise<DailyIndicatorResponse> {
+  const res = await fetch(`${API_BASE}/indicators`);
+  if (!res.ok) throw new Error(`Failed to load indicators: ${res.status}`);
+  return (await res.json()) as DailyIndicatorResponse;
 }
 
 export async function fetchCurrentReadings(): Promise<{
