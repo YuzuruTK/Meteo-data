@@ -168,6 +168,7 @@ export async function getHourlyAverages(
     SELECT
       h.location_id AS station_id,
       wl.name AS station_name,
+      wl.source_id AS source_id,
       h.hour,
       h.observation_count AS observation_count,
       h.temperature_avg AS temperature_avg,
