@@ -152,7 +152,7 @@ export const es = {
   "No sources": "Ninguna fuente",
   "No stations": "Ninguna estación",
   "Active": "Activa",
-  "Disabled": "Deshabilitada",
+  "Disabled": "Desactivada",
   "stations selected": "estaciones seleccionadas",
   "The latest saved observation for each source and station. Values are kept separate by source.": "El registro guardado más reciente de cada fuente y estación. Los valores se mantienen separados por fuente.",
   "All observations": "Todas las observaciones",
