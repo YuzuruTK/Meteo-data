@@ -20,6 +20,16 @@ Migration `0009_backfill_rollups.sql` performs a one-time idempotent backfill of
 
 Migration `0012_operational_alert_state.sql` adds `operational_alert_state`, which stores source/station failure streaks and recovery state for operational push notifications. It is numbered 0012 because the parallel push-delivery PR uses migrations 0010 and 0011; this avoids duplicate migration identifiers when both PRs are merged.
 
+Migration `0013_dashboard_indicator_analytics.sql` completes the current-state read model and adds indicator-specific rollup data:
+
+- Adds the remaining canonical weather fields to `latest_weather_observations` and backfills them from each station's latest stored observation. This makes the table the single read model for current readings and effective values.
+- Adds hourly/daily sums and counts for solar radiation and UV, plus pairwise sufficient statistics (count, X/Y sums, squared sums and cross-products) for solar radiation × UV, temperature and humidity. This preserves Pearson correlation over the original paired samples without loading the raw history.
+- Adds daily populated-hour counts and compact 24-hour solar/UV profiles in `America/Sao_Paulo`.
+- Creates `dashboard_metrics_cache` for the 15-minute cached `GET /api/indicators` response.
+- Backfills analytics for the most recent 35 days only. Older daily metric summaries remain available, but the new pairwise/profile indicators are populated prospectively and for that recent backfill window.
+
+**Deployment order:** apply migration 0013 to the target D1 database before deploying Worker code that reads/writes the new columns. The migration is additive and does not delete raw observations or existing rollups.
+
 ## Before you begin
 
 1. Create the D1 database (once) if it doesn't already exist:
