@@ -115,7 +115,7 @@ class FakeD1 {
         // Stations query: latest-observation-per-station with a stale flag,
         // read from the materialized latest-state table (getStations reads
         // latest_weather_observations).
-        if (sql.includes("FROM latest_weather_observations l")) {
+        if (sql.includes("l.location_id, wl.source_id, wl.name AS station_name")) {
           const results: Row[] = self.latest.flatMap((l) => {
             const loc = self.locations.find((x) => x.id === l.location_id);
             if (!loc) return [];
@@ -142,7 +142,7 @@ class FakeD1 {
           return { results };
         }
 
-        if (sql.includes("latest_weather_observations")) {
+        if (sql.includes("FROM latest_weather_observations l")) {
           const results: Row[] = [];
           for (const l of self.latest) {
             const loc = self.locations.find((x) => x.id === l.location_id);
