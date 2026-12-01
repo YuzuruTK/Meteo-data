@@ -18,7 +18,7 @@ function forecastHour(value:string):string{
 }
 function baseOption(times:string[],unit:string,series:Record<string,unknown>[]):Record<string,unknown>{
   return {
-    animation:false,aria:{enabled:true},tooltip:{trigger:"axis",axisPointer:{type:"cross"}},
+    animation:false,aria:{enabled:true},tooltip:{trigger:"axis",axisPointer:{type:"cross"},formatter:(params:unknown)=>{const items=Array.isArray(params)?params as Array<Record<string,unknown>>:[];if(!items.length)return "";const heading=displayTime(String(items[0]?.axisValue??""));const lines=items.filter(item=>item.value!==null&&item.value!==undefined).map(item=>{const data=item.data as {interpolated?:boolean}|undefined;return String(item.marker??"")+String(item.seriesName??"")+": "+String(item.value)+(data?.interpolated?" (interpolated)":"");});return [heading,...lines].join("<br/>");}},
     toolbox:{right:12,top:2,feature:{dataZoom:{yAxisIndex:"none"},restore:{}}},
     legend:{show:false},
     grid:{left:58,right:22,top:48,bottom:76,containLabel:true},
@@ -75,7 +75,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     const color=colorFor(station);
     return {
       name:station.name,type:kind==="bar"?"bar":"line",
-      data:times.map(time=>num(byStation.get(station.id)?.get(time)?.[key])),
+      data:times.map(time=>{const row=byStation.get(station.id)?.get(time);const value=num(row?.[key]);return value===null?null:{value,interpolated:row?.is_interpolated===true};}),
       smooth:kind!=="bar",showSymbol:false,connectNulls:false,
       barMaxWidth:kind==="bar"?18:undefined,
       itemStyle:{color},lineStyle:{width:2,color},
@@ -120,7 +120,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       });
       series.push({
         name:station.name,type:"line",
-        data:times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_avg)),
+        data:times.map(time=>{const row=byStation.get(station.id)?.get(time);const value=num(row?.temperature_avg);return value===null?null:{value,interpolated:row?.is_interpolated===true};}),
         showSymbol:false,connectNulls:false,smooth:true,itemStyle:{color},lineStyle:{width:2,color},
       });
     });
@@ -146,7 +146,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       return baseOption(times,"km/h",series);
     })()},
   ];
-  const counts=buildWindRoseCounts(rows,stations.map(station=>station.id));
+  const counts=buildWindRoseCounts(rows.filter(row=>!row.is_interpolated),stations.map(station=>station.id));
   const roseOption:Record<string,unknown>={
     animation:false,tooltip:{trigger:"item"},toolbox:{right:8,top:2,feature:{restore:{}}},legend:{type:"scroll",bottom:0,textStyle:{fontSize:11}},
     polar:{radius:["12%","78%"]},angleAxis:{type:"category",data:WIND_DIRECTIONS,startAngle:90,axisLabel:{fontSize:10}},
@@ -164,7 +164,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
         </div>)}
         {forecast && <div className="station-legend-item"><span className="station-legend-swatch forecast" aria-hidden="true" /><span className="station-legend-copy"><strong>{forecastLabel}</strong><small>Dashed line</small></span></div>}
       </div>
-      <p className="station-legend-note"><span className="legend-line-solid" /> Station data <span className="legend-line-dashed" /> Forecast / wind gusts</p>
+      <p className="station-legend-note"><span className="legend-line-solid" /> Station data <span className="legend-line-dashed" /> Forecast / wind gusts · interpolated Open-Meteo points are identified in the tooltip</p>
     </section>
     <section className="chart-card chart-card-primary">
       <div className="chart-heading"><h2>Temperature (°C)</h2><span>{granularity==="5m"?"5-minute observations":"Hourly averages"}</span></div>
