@@ -15,22 +15,6 @@ const HOUR_OPTIONS = [
   { value: "custom", label: "Custom range" },
 ];
 
-interface VarDef { key: string; label: string; unit: string; }
-
-const CHART_VARIABLES: VarDef[] = [
-  { key: "solar_radiation_avg", label: "Solar radiation", unit: "W/m²" },
-  { key: "temperature_avg", label: "Temperature", unit: "°C" },
-  { key: "uv_index_avg", label: "UV index", unit: "" },
-  { key: "humidity_avg", label: "Humidity", unit: "%" },
-  { key: "cloud_cover_avg", label: "Cloud cover", unit: "%" },
-  { key: "wind_speed_avg", label: "Wind speed", unit: "km/h" },
-];
-
-const SECONDARY_CHART_VARIABLES: VarDef[] = [
-  { key: "precipitation_rate_avg", label: "Precip. rate", unit: "mm/h" },
-  { key: "precipitation_total_avg", label: "Precip. total", unit: "mm" },
-];
-
 const EFFECTIVE_METRICS = [
   { key: "temperature", label: "Temperature", decimals: 1 },
   { key: "solar_radiation", label: "Solar radiation", decimals: 0 },
@@ -260,11 +244,6 @@ export default function App() {
   const selectedStations = useMemo(() => stations.filter((station) =>
     selectedStationIdSet.has(station.id) && enabledSourceIdSet.has(station.source_id),
   ), [stations, selectedStationIdSet, enabledSourceIdSet]);
-  const currentSummariesByStation = useMemo(() => {
-    const map = new Map<string, CurrentSummary>();
-    for (const summary of currentSummaries) map.set(summary.location_id, summary);
-    return map;
-  }, [currentSummaries]);
   const openMeteoSummaries = useMemo(
     () => currentSummaries.filter((summary) => summary.source_id === "open-meteo-current"),
     [currentSummaries],
