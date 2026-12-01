@@ -15,9 +15,13 @@ const PERIODS = [
 ] as const;
 
 type Health = "online" | "delayed" | "offline";
+function timestamp(value: string): number {
+  const normalized = value.includes("T") ? value : `${value.replace(" ", "T")}:00Z`;
+  return Date.parse(normalized);
+}
 function healthFor(observedAt?: string | null): Health {
   if (!observedAt) return "offline";
-  const age = (Date.now() - Date.parse(observedAt)) / 60_000;
+  const age = (Date.now() - timestamp(observedAt)) / 60_000;
   if (!Number.isFinite(age) || age < -5) return "offline";
   if (age <= FRESH_MINUTES) return "online";
   if (age <= DELAYED_MINUTES) return "delayed";
