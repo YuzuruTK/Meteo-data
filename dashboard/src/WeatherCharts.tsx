@@ -48,14 +48,23 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     return {times:Array.from(timeSet).sort(),byStation,forecastMap};
   },[rows,forecast]);
   const {times,byStation,forecastMap}=prepared;
-  const makeSeries=(key:keyof AggregateRow,kind:"line"|"area"|"bar"="line")=>stations.map((station,index)=>({
-    name:station.name,type:kind==="bar"?"bar":"line",
-    data:times.map(time=>num(byStation.get(station.id)?.get(time)?.[key])),
-    smooth:kind!=="bar",showSymbol:false,connectNulls:true,
-    barMaxWidth:kind==="bar"?18:undefined,
-    itemStyle:{color:COLORS[index%COLORS.length]},lineStyle:{width:2},
-    areaStyle:kind==="area"?{opacity:0.14}:undefined,
-  }) as Record<string,unknown>);
+  // One color assignment is shared by every chart and by the station legend.
+  const stationColors=useMemo(
+    ()=>new Map(stations.map((station,index)=>[station.id,COLORS[index%COLORS.length]])),
+    [stations],
+  );
+  const colorFor=(station:Station)=>stationColors.get(station.id)??COLORS[0];
+  const makeSeries=(key:keyof AggregateRow,kind:"line"|"area"|"bar"="line")=>stations.map(station=>{
+    const color=colorFor(station);
+    return {
+      name:station.name,type:kind==="bar"?"bar":"line",
+      data:times.map(time=>num(byStation.get(station.id)?.get(time)?.[key])),
+      smooth:kind!=="bar",showSymbol:false,connectNulls:false,
+      barMaxWidth:kind==="bar"?18:undefined,
+      itemStyle:{color},lineStyle:{width:2,color},
+      areaStyle:kind==="area"?{color,opacity:0.14}:undefined,
+    } as Record<string,unknown>;
+  });
   const makeOption=(key:keyof AggregateRow,unit:string,kind:"line"|"area"|"bar"="line",forecastKey?:string)=>{
     const series=makeSeries(key,kind);
     if(forecastKey){
@@ -71,14 +80,14 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
           default:return null;
         }
       });
-      if(values.some(value=>value!==null))series.push({name:forecastLabel,type:"line",data:values,showSymbol:false,connectNulls:true,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
+      if(values.some(value=>value!==null))series.push({name:forecastLabel,type:"line",data:values,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     return baseOption(times,unit,series);
   };
   const temperatureOption=useMemo(()=>{
     const series:Record<string,unknown>[]=[];
-    stations.forEach((station,index)=>{
-      const color=COLORS[index%COLORS.length];
+    stations.forEach((station)=>{
+      const color=colorFor(station);
       const minimum=times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_min));
       const maximum=times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_max));
       const band=minimum.map((value,i)=>value===null||maximum[i]===null?null:Math.max(0,maximum[i]!-value));
@@ -95,12 +104,12 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       series.push({
         name:station.name,type:"line",
         data:times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_avg)),
-        showSymbol:false,connectNulls:true,smooth:true,lineStyle:{width:2,color},
+        showSymbol:false,connectNulls:false,smooth:true,itemStyle:{color},lineStyle:{width:2,color},
       });
     });
     const forecastValues=times.map(time=>num(forecastMap.get(time)?.temperature));
     if(forecastValues.some(value=>value!==null)){
-      series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:true,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
+      series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     const option=baseOption(times,"°C",series);
     option.legend={show:false};
@@ -116,7 +125,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     {title:"Visibility",unit:"m",option:makeOption("visibility_avg","m","line")},
     {title:"Wind speed and gusts",unit:"km/h",option:(()=>{
       const series=makeSeries("wind_speed_avg");
-      stations.forEach((station,index)=>series.push({name:`${station.name} gust`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.wind_gust_avg)),showSymbol:false,connectNulls:true,lineStyle:{type:"dashed",color:COLORS[index%COLORS.length],opacity:0.8}}));
+      stations.forEach(station=>{const color=colorFor(station);series.push({name:`${station.name} gust`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.wind_gust_avg)),showSymbol:false,connectNulls:false,itemStyle:{color},lineStyle:{type:"dashed",color,opacity:0.8}});});
       return baseOption(times,"km/h",series);
     })()},
   ];
@@ -132,8 +141,8 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     <section className="station-legend chart-card" aria-label="Stations and data sources">
       <div className="station-legend-heading"><h2>Stations and sources</h2><span>Same color identifies the station across all charts</span></div>
       <div className="station-legend-items">
-        {stations.map((station,index)=><div className="station-legend-item" key={station.id}>
-          <span className="station-legend-swatch" style={{backgroundColor:COLORS[index%COLORS.length]}} aria-hidden="true" />
+        {stations.map((station)=><div className="station-legend-item" key={station.id}>
+          <span className="station-legend-swatch" style={{backgroundColor:colorFor(station)}} aria-hidden="true" />
           <span className="station-legend-copy"><strong>{station.name}</strong><small>{sourceLabel(station.source_id)}</small></span>
         </div>)}
         {forecast && <div className="station-legend-item"><span className="station-legend-swatch forecast" aria-hidden="true" /><span className="station-legend-copy"><strong>{forecastLabel}</strong><small>Dashed line</small></span></div>}
