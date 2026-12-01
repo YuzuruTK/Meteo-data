@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - pi-pipeline
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            dashboard/package-lock.json
+
+      - name: Install Worker dependencies
+        run: npm ci
+
+      - name: Check Worker types
+        run: npm run typecheck
+
+      - name: Test Worker
+        run: npm test
+
+      - name: Build dashboard and validate Worker bundle
+        run: npm run build
+
+      - name: Test dashboard
+        run: npm --prefix dashboard test
