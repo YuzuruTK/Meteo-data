@@ -53,7 +53,10 @@ export interface AggregateRow {
 export interface AggregateResponse {
   columns: string[];
   rows: AggregateRow[];
-  filters: { hours: number; station: string | null; stations: string[] | null };
+  filters: {
+    hours: number; station: string | null; stations: string[] | null;
+    start?: string | null; end?: string | null; granularity?: "5m" | "1h";
+  };
 }
 
 /** One raw cumulative precipitation reading used to derive a period total. */
@@ -66,7 +69,10 @@ export interface PrecipitationSample {
 
 export interface PrecipitationResponse {
   samples: PrecipitationSample[];
-  filters: { hours: number; station: string | null; stations: string[] | null };
+  filters: {
+    hours: number; station: string | null; stations: string[] | null;
+    start?: string | null; end?: string | null;
+  };
 }
 
 /** A single hourly forecast data point returned by /api/forecast. */
