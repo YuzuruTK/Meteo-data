@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import WeatherCharts from "./WeatherCharts";
+import Indicators from "./Indicators";
 import DataExport from "./DataExport";
 import NotificationSettings from "./NotificationSettings";
 import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
@@ -293,7 +294,7 @@ export default function App() {
         {!data && !error && <div className="loading">Loading…</div>}
         {(data || currentSummaries.length > 0 || stations.length > 0) && (
           <main className="dashboard-page-content">
-            {activeTab === "indicators" && <section className="empty-tab" aria-label="Indicators"><span className="empty-tab-mark">◫</span><h2>Indicadores</h2><p>Esta área ainda não possui indicadores configurados.</p></section>}
+            {activeTab === "indicators" && <Indicators stations={stations} summaries={currentSummaries} />}
             {activeTab === "current" && (
         <section className="summary current-section" aria-label="Latest readings">
           <div className="section-heading">
