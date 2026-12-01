@@ -71,12 +71,27 @@ export default function WeatherCharts({rows,stations,forecast,granularity}:Props
     return baseOption(times,unit,series);
   };
   const temperatureOption=useMemo(()=>{
-    const series=makeSeries("temperature_avg");
+    const series:Record<string,unknown>[]=[];
     stations.forEach((station,index)=>{
       const color=COLORS[index%COLORS.length];
-      for(const [label,key] of [["min","temperature_min"],["max","temperature_max"]] as const){
-        series.push({name:`${station.name} ${label}`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.[key])),showSymbol:false,connectNulls:false,lineStyle:{type:"dotted",width:1,opacity:0.45,color},emphasis:{disabled:true}});
-      }
+      const minimum=times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_min));
+      const maximum=times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_max));
+      const band=minimum.map((value,i)=>value===null||maximum[i]===null?null:Math.max(0,maximum[i]!-value));
+      series.push({
+        name:`${station.name} range base`,type:"line",stack:`range-${station.id}`,data:minimum,
+        showSymbol:false,symbol:"none",lineStyle:{opacity:0},areaStyle:{opacity:0},
+        tooltip:{show:false},silent:true,legendHoverLink:false,
+      });
+      series.push({
+        name:`${station.name} min/max range`,type:"line",stack:`range-${station.id}`,data:band,
+        showSymbol:false,symbol:"none",lineStyle:{opacity:0},areaStyle:{color,opacity:0.12},
+        tooltip:{show:false},silent:true,legendHoverLink:false,
+      });
+      series.push({
+        name:station.name,type:"line",
+        data:times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_avg)),
+        showSymbol:false,connectNulls:false,smooth:true,lineStyle:{width:2,color},
+      });
     });
     return baseOption(times,"°C",series);
   },[stations,times,byStation]);
