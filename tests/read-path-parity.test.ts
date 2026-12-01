@@ -258,8 +258,8 @@ d("read-path parity: rollup tables vs raw computation", () => {
     const iso = (minOffset: number) =>
       new Date(now + minOffset * 60_000).toISOString();
 
-    // loc-1: fresh; loc-2: latest 30 min old (stale); loc-3: no observations
-    // at all (must be absent from the primary list).
+    // loc-1: fresh; loc-2: latest 30 min old (stale); loc-3: configured
+    // but never observed (must remain selectable with a null timestamp).
     const seeds: Array<{ loc: string; at: string; values: RawValues }> = [
       { loc: "loc-1", at: iso(-2), values: { temperature: 21 } },
       { loc: "loc-1", at: iso(-10), values: { temperature: 22 } },
@@ -285,7 +285,9 @@ d("read-path parity: rollup tables vs raw computation", () => {
     }
 
     const byId = new Map(stations.map((s) => [s.id, s]));
-    expect(stations.map((s) => s.id).sort()).toEqual(["loc-1", "loc-2"]);
+    expect(stations.map((s) => s.id).sort()).toEqual(["loc-1", "loc-2", "loc-3"]);
+    expect(byId.get("loc-3")?.last_observed_at).toBeNull();
+    expect(byId.get("loc-3")?.stale).toBe(false);
 
     for (const [locId, at] of latestByLoc.entries()) {
       const row = byId.get(locId);
