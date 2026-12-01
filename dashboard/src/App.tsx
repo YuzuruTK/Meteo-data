@@ -414,7 +414,7 @@ export default function App() {
                     });
                   })()}
                 </div>
-                <span className="source-selection-count">Used as fallback when Weather.com data is missing or invalid · forecast shown separately</span>
+                <span className="source-selection-count">Current model data is stored as its own historical series · forecast shown separately</span>
               </article>
             </div>
           </section>
