@@ -241,17 +241,22 @@ describe("dashboard aggregation (rollup read path)", () => {
     expect(rows[0]?.station_id).toBe("loc-2");
   });
 
-  it("lists stations from latest state, falling back to all locations", async () => {
+  it("lists every configured source, including locations without observations", async () => {
     const db = new FakeD1();
     db.locations.push(
-      { id: "loc-1", source_id: "src", name: "A" },
-      { id: "loc-2", source_id: "src", name: "B" },
+      { id: "loc-1", source_id: "weather-com-pws", name: "A" },
+      { id: "loc-2", source_id: "open-meteo-current", name: "B" },
     );
     db.latest.push({ location_id: "loc-1", observed_at: "2025-01-01T10:00:00Z" });
 
     const stations = await getStations(db as unknown as D1Database, { hours: 24 });
-    expect(stations).toHaveLength(1);
-    expect(stations[0]?.id).toBe("loc-1");
+    expect(stations).toHaveLength(2);
+    expect(stations.find((station) => station.id === "loc-1")?.last_observed_at).toBe("2025-01-01T10:00:00Z");
+    expect(stations.find((station) => station.id === "loc-2")).toMatchObject({
+      source_id: "open-meteo-current",
+      last_observed_at: null,
+      stale: false,
+    });
   });
 
   it("flags stations as stale when their latest observation is old", async () => {
