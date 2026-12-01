@@ -80,7 +80,7 @@ export default function Indicators({ stations, summaries }: Props) {
       const stationRows = rowsByStation.get(station.id) ?? [];
       const onlineHours = new Set(stationRows.filter((row) => row.observation_count > 0).map((row) => row.hour.slice(0, 13))).size;
       const availability = Math.min(100, onlineHours / WINDOW_HOURS * 100);
-      const latest = summaryByStation.get(station.id)?.observed_at ?? stationRows.at(-1)?.hour ?? null;
+      const latest = summaryByStation.get(station.id)?.observed_at ?? stationRows[stationRows.length - 1]?.hour ?? null;
       return { station, availability, health: healthFor(latest), latest, onlineHours };
     });
     const sources = Array.from(new Set(stations.map((station) => station.source_id))).map((sourceId) => {
@@ -156,7 +156,7 @@ export default function Indicators({ stations, summaries }: Props) {
     </div>
     <div className="indicator-section-heading"><h3>Estações</h3><span>Online ≤ 15 min · atrasada entre 15 e 60 min · offline acima de 60 min</span></div>
     <div className="indicator-table-wrap"><table className="indicator-table"><thead><tr><th>Estação</th><th>Fonte</th><th>Estado</th><th>Disponibilidade</th><th>Último dado</th></tr></thead><tbody>
-      {health.stationStats.map((item) => <tr key={item.station.id}><td>{item.station.name}</td><td>{sourceLabel(item.station.source_id)}</td><td><span className={statusClass(item.health)}>{statusLabel(item.health)}</span></td><td>{fmt(item.availability)}%</td><td>{item.latest ? new Date(item.latest.includes("T") ? item.latest : `${item.latest.replace(" ", "T")}:00Z`).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "Sem registros"}</td></tr>)}
+      {health.stationStats.map((item) => <tr key={item.station.id}><td>{item.station.name}</td><td>{sourceLabel(item.station.source_id)}</td><td><span className={statusClass(item.health)}>{statusLabel(item.health)}</span></td><td>{fmt(item.availability)}%</td><td>{item.latest ? new Date(timestamp(item.latest)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "Sem registros"}</td></tr>)}
     </tbody></table></div>
 
     <div className="indicator-intro indicator-environment-intro"><div><h2>Métricas ambientais</h2><p>Análise exploratória das observações históricas; não representa previsão nem causalidade.</p></div><span>Somente dados observados</span></div>
@@ -167,7 +167,7 @@ export default function Indicators({ stations, summaries }: Props) {
     </div>
     <div className="indicator-analysis-grid">
       <article className="indicator-panel indicator-profile-panel"><header><strong>Cadência solar e UV por horário</strong><small>Hora local · média das médias horárias</small></header>
-        <EChart option={{
+        <EChart label="Perfil horário de radiação solar e índice UV" height={290} option={{
           animation: false, tooltip: { trigger: "axis" }, legend: { top: 28 },
           grid: { left: 54, right: 48, top: 65, bottom: 36 },
           xAxis: { type: "category", data: metrics.byHour.map(x => `${String(x.hour).padStart(2, "0")}h`), axisLabel: { interval: 2 } },
