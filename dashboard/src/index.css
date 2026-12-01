@@ -325,3 +325,33 @@ td:last-child, th:last-child { text-align: right; }
 
 .custom-range-hint{align-self:center;color:#7b8794;font-size:.76rem}
 @media(max-width:760px){.custom-range-hint{width:100%}}
+
+
+/* Compact source selector: pill controls instead of checkbox-heavy panels. */
+.source-selector-compact{display:block;padding:12px 14px;margin-bottom:18px}
+.source-selector-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:10px}
+.source-selector-title h3{margin:0;color:#334e68;font-size:.95rem}
+.source-selector-title>div:first-child>span{display:block;margin-top:2px;color:#7b8794;font-size:.72rem}
+.source-selector-compact .source-actions{gap:5px;margin:0}
+.source-selector-compact .source-actions button{min-height:29px;padding:4px 8px;font-size:.72rem}
+.source-groups-compact{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.source-group-compact{flex:1 1 250px;max-width:440px;min-width:220px;padding:9px 10px;border:1px solid #dfe5eb;border-radius:9px;background:#fff}
+.source-title-toggle,.source-monitor-heading{display:flex;align-items:center;gap:7px;min-width:0;width:100%;padding:2px 1px 7px;border:0;border-bottom:1px solid #edf0f3;background:transparent;text-align:left;color:#334e68;font:inherit}
+.source-title-toggle{cursor:pointer}
+.source-title-toggle strong,.source-monitor-heading strong{font-size:.83rem}
+.source-title-toggle small,.source-monitor-heading small{margin-left:auto;color:#7b8794;font-size:.67rem;white-space:nowrap}
+.source-status-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#16a34a}
+.source-group-compact.is-disabled .source-status-dot{background:#9aa5b1}
+.source-status-dot.is-info{background:#2563eb}
+.source-group-compact.is-disabled .source-title-toggle{opacity:.72}
+.source-station-chips{display:flex;flex-wrap:wrap;gap:5px;padding-top:8px}
+.station-chip{min-height:27px;padding:4px 8px;border:1px solid #d5dde5;border-radius:16px;background:#f8fafc;color:#52606d;font:inherit;font-size:.72rem;cursor:pointer}
+.station-chip.is-selected{border-color:#1769aa;background:#eaf4fb;color:#174f78;font-weight:700}
+.station-chip:disabled{opacity:.4;cursor:not-allowed}
+.source-selection-count{display:block;margin-top:7px;color:#7b8794;font-size:.66rem}
+.source-monitor-card{background:#f8fbff;border-color:#cbd8e8}
+.open-meteo-status{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px 10px;padding-top:8px}
+.open-meteo-location{display:grid;gap:2px;min-width:0}
+.open-meteo-location strong{color:#334e68;font-size:.74rem}
+.open-meteo-location span,.open-meteo-location small{color:#64748b;font-size:.66rem;line-height:1.25}
+@media(max-width:600px){.source-selector-title{align-items:flex-start;flex-direction:column}.source-group-compact{flex-basis:100%;max-width:none;min-width:0}.source-selector-compact .source-actions{flex-wrap:wrap}}
