@@ -42,8 +42,11 @@ export type AggregateColumn = (typeof AGGREGATE_COLUMNS)[number];
 export interface HourlyAverageRow {
   station_id: string;
   station_name: string;
-  /** Hour bucket label, e.g. "2025-01-01 14:00". */
+  source_id?: string;
+  /** ISO timestamp for the observation or aligned 5-minute point. */
   hour: string;
+  /** True when this point was interpolated between two real observations. */
+  is_interpolated?: boolean;
   /** Number of raw observations aggregated into this bucket. */
   observation_count: number;
   temperature_avg: number | null;
@@ -203,6 +206,114 @@ export async function getHourlyAverages(
  * Read high-resolution observations for short chart windows. The API limits
  * this indexed raw-table path to 48 hours; longer periods use hourly rollups.
  */
+const FIVE_MINUTES_MS = 5 * 60_000;
+const OPEN_METEO_MAX_INTERPOLATION_GAP_MS = 20 * 60_000;
+const INTERPOLATED_FIELDS = [
+  "temperature_avg", "temperature_min", "temperature_max",
+  "solar_radiation_avg", "solar_radiation_min", "solar_radiation_max",
+  "humidity_avg", "humidity_min", "humidity_max", "pressure_avg",
+  "wind_speed_avg", "uv_index_avg", "uv_index_max", "cloud_cover_avg", "visibility_avg",
+] as const;
+
+function interpolateValue(a: number | null, b: number | null, ratio: number): number | null {
+  return a === null || b === null ? null : a + (b - a) * ratio;
+}
+
+function interpolateDirection(a: number | null, b: number | null, ratio: number): number | null {
+  if (a === null || b === null) return null;
+  const delta = ((b - a + 540) % 360) - 180;
+  return (a + delta * ratio + 360) % 360;
+}
+
+/**
+ * Align all sources to a shared five-minute axis. Weather.com observations
+ * remain real samples (nearest grid point, within 2.5 minutes). Open-Meteo
+ * may fill only points bracketed by two actual samples no more than 20 minutes
+ * apart. No extrapolation, forecast values, rainfall interpolation or gust
+ * interpolation is allowed.
+ */
+export function resampleObservationsToFiveMinutes(
+  rows: HourlyAverageRow[],
+  start: Date,
+  end: Date,
+): HourlyAverageRow[] {
+  const startMs = start.getTime();
+  const endMs = end.getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
+
+  const byStation = new Map<string, HourlyAverageRow[]>();
+  for (const row of rows) {
+    const group = byStation.get(row.station_id) ?? [];
+    group.push(row);
+    byStation.set(row.station_id, group);
+  }
+
+  const firstTick = Math.ceil(startMs / FIVE_MINUTES_MS) * FIVE_MINUTES_MS;
+  const lastTick = Math.floor((endMs - 1) / FIVE_MINUTES_MS) * FIVE_MINUTES_MS;
+  const output: HourlyAverageRow[] = [];
+
+  for (const samples of byStation.values()) {
+    samples.sort((a, b) => Date.parse(a.hour) - Date.parse(b.hour));
+    const sourceId = samples[0]?.source_id ?? "";
+    const isOpenMeteo = sourceId.startsWith("open-meteo");
+    const sampleTimes = samples.map((row) => Date.parse(row.hour));
+
+    for (let tick = firstTick; tick <= lastTick; tick += FIVE_MINUTES_MS) {
+      let exactIndex = -1;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < samples.length; i += 1) {
+        const distance = Math.abs(sampleTimes[i]! - tick);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          exactIndex = i;
+        }
+        if (sampleTimes[i]! > tick + 150_000) break;
+      }
+
+      if (nearestDistance <= 150_000 && sampleTimes[exactIndex]! >= startMs && sampleTimes[exactIndex]! < endMs) {
+        const actual = samples[exactIndex]!;
+        output.push({ ...actual, hour: new Date(tick).toISOString().slice(0, 16).replace("T", " "), is_interpolated: false });
+        continue;
+      }
+
+      if (!isOpenMeteo) continue;
+
+      let before = -1;
+      let after = -1;
+      for (let i = 0; i < sampleTimes.length; i += 1) {
+        if (sampleTimes[i]! < tick) before = i;
+        else if (sampleTimes[i]! > tick) { after = i; break; }
+      }
+      if (before < 0 || after < 0) continue;
+      const leftTime = sampleTimes[before]!;
+      const rightTime = sampleTimes[after]!;
+      const gap = rightTime - leftTime;
+      if (gap <= 0 || gap > OPEN_METEO_MAX_INTERPOLATION_GAP_MS) continue;
+
+      const left = samples[before]!;
+      const right = samples[after]!;
+      const ratio = (tick - leftTime) / gap;
+      const interpolated: HourlyAverageRow = {
+        ...left,
+        hour: new Date(tick).toISOString().slice(0, 16).replace("T", " "),
+        observation_count: 0,
+        is_interpolated: true,
+      };
+      for (const field of INTERPOLATED_FIELDS) {
+        interpolated[field] = interpolateValue(left[field], right[field], ratio);
+      }
+      interpolated.wind_direction_avg = interpolateDirection(left.wind_direction_avg, right.wind_direction_avg, ratio);
+      // Rainfall and gusts are event/peak measurements, not smooth state variables.
+      interpolated.precipitation_rate_avg = null;
+      interpolated.precipitation_total_avg = null;
+      interpolated.wind_gust_avg = null;
+      output.push(interpolated);
+    }
+  }
+
+  return output.sort((a, b) => a.hour.localeCompare(b.hour) || a.station_id.localeCompare(b.station_id));
+}
+
 export async function getRecentObservations(db: D1Database, opts: AggregationOptions = {}): Promise<HourlyAverageRow[]> {
   if (opts.stations && opts.stations.length === 0) return [];
   let resolved = opts;
@@ -218,7 +329,7 @@ export async function getRecentObservations(db: D1Database, opts: AggregationOpt
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end<=start) return [];
   const bindings:string[]=[];
   const filter=stationWhere("o.location_id",resolved,bindings);
-  bindings.push(start.toISOString(),end.toISOString());
+  // Fetch boundary samples too: they may bracket an interpolation point inside the selected range.\n  bindings.push(new Date(start.getTime() - OPEN_METEO_MAX_INTERPOLATION_GAP_MS).toISOString(),new Date(end.getTime() + OPEN_METEO_MAX_INTERPOLATION_GAP_MS).toISOString());
   const sql=`
     SELECT o.location_id AS station_id, wl.name AS station_name,
       strftime('%Y-%m-%d %H:%M',o.observed_at) AS hour, 1 AS observation_count,
@@ -234,7 +345,7 @@ export async function getRecentObservations(db: D1Database, opts: AggregationOpt
     ORDER BY o.observed_at ASC,o.location_id ASC
   `;
   const stmt=db.prepare(sql);const result=bindings.length?stmt.bind(...bindings):stmt;
-  return result.all<HourlyAverageRow>().then(r=>r.results??[]);
+  const raw = await result.all<HourlyAverageRow>().then(r=>r.results??[]);\n  return resampleObservationsToFiveMinutes(raw, start, end);
 }
 
 /**
