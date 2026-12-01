@@ -32,9 +32,7 @@ export default {
         `(${run.requests_succeeded} ok / ${run.requests_failed} failed)`,
     );
 
-    if (run.requests_succeeded > 0) {
-      await maybeRunWeatherAlerts(env);
-    }
+    await maybeRunWeatherAlerts(env, run, sources);
   },
 
   fetch: async (request: Request, env: Env): Promise<Response> => {
@@ -76,49 +74,28 @@ export default {
   },
 };
 
-/** Evaluate observation and forecast alerts after a successful collection. */
-async function maybeRunWeatherAlerts(env: Env, run: Awaited<ReturnType<typeof runCollection>>, sources: ReturnType<typeof loadEnabledSources>): Promise<void> {
-  // Emergency D1 read conservation (docs/emergency-d1-mode.md): skip all
-  // alert processing and its D1 reads. Absent/unset keeps default behavior.
+/** Evaluate forecast and collection-health alerts after every collection cycle. */
+async function maybeRunWeatherAlerts(
+  env: Env,
+  run: Awaited<ReturnType<typeof runCollection>>,
+  sources: ReturnType<typeof loadEnabledSources>,
+): Promise<void> {
   if (env.DISABLE_ALERTS === "true") {
     console.log("[worker] DISABLE_ALERTS=true; skipping weather alerts");
     return;
   }
-
   const pushOptions = buildPushSendOptions(env);
   if (!pushOptions) {
     console.log("[worker] VAPID keys not configured; skipping weather alerts");
     return;
   }
-
-  const stations = await loadLatestStations(env.DB);
-  const rainResult = await runRainAlerts({
-    db: env.DB,
-    vapid: pushOptions,
-    stations,
-  });
-  console.log(
-    `[worker] rain alerts: ${rainResult.alertsFired} fired, ` +
-      `${rainResult.notificationsSent} sent, ${rainResult.notificationsRemoved} removed`,
-  );
-
+  const operational = await runOperationalAlerts(env.DB, pushOptions, sources, run.requests);
+  console.log(`[worker] operational alerts: ${operational.alertsFired} fired, ${operational.notificationsSent} sent`);
   try {
-    // Uses the same cached Open-Meteo forecast already exposed by /api/forecast,
-    // avoiding an external request for every alert evaluation.
     const forecast = await getForecast();
-    const forecastResult = await runForecastAlerts(
-      env.DB,
-      pushOptions,
-      forecast.hourly,
-      getForecastAlertConfig(env),
-    );
-    console.log(
-      `[worker] forecast alerts: ${forecastResult.alertsFired} fired, ` +
-        `${forecastResult.notificationsSent} sent, ${forecastResult.notificationsRemoved} removed`,
-    );
+    const forecastResult = await runForecastAlerts(env.DB, pushOptions, forecast.hourly, getForecastAlertConfig(env));
+    console.log(`[worker] forecast alerts: ${forecastResult.alertsFired} fired, ${forecastResult.notificationsSent} sent, ${forecastResult.notificationsRemoved} removed`);
   } catch (error) {
-    // Forecast failure must not break the observation alert pipeline or the
-    // scheduled collection cycle.
     console.error("[worker] forecast alerts skipped", error);
   }
 }
