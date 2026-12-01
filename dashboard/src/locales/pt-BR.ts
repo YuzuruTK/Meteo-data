@@ -94,6 +94,8 @@ export const ptBR = {
   "Min": "Mín.",
   "Max": "Máx.",
   "Comparison": "Comparação",
+  "Deviation from mean": "Desvio da média",
+  "Deviation from the average of other selected stations from the same source": "Desvio em relação à média das demais estações selecionadas da mesma fonte",
   "Secondary indicators": "Indicadores secundários",
   "Last": "Últimas",
   "hours": "horas",
