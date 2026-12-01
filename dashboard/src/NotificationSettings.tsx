@@ -13,10 +13,10 @@ interface NotificationSettingsProps {
 }
 
 /**
- * "Rain Alerts" settings section.
+ * "Weather Alerts" settings section.
  *
  * Shows the browser notification permission status and lets the user enable
- * or disable anonymous web-push rain alerts. No account is required.
+ * or disable anonymous web-push weather alerts. No account is required.
  */
 export default function NotificationSettings({ onError }: NotificationSettingsProps) {
   const [supported] = useState(() => isPushSupported());
@@ -77,7 +77,7 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
   if (!supported) {
     return (
       <section className="chart-card">
-        <h2>🔔 Rain Alerts</h2>
+        <h2>🔔 Weather Alerts</h2>
         <p className="notification-hint">
           Push notifications are not supported in this browser.
         </p>
@@ -96,7 +96,7 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
 
   return (
     <section className="chart-card notification-card">
-      <h2>🔔 Rain Alerts</h2>
+      <h2>🔔 Weather Alerts</h2>
       <div className="notification-row">
         <span className="notification-label">Status</span>
         <span className="notification-permission">
@@ -109,7 +109,7 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
           {state === "checking"
             ? "Checking…"
             : state === "subscribed"
-              ? "✔ Subscribed to rain alerts"
+              ? "✔ Subscribed to weather alerts"
               : "Not subscribed"}
         </span>
       </div>
@@ -125,7 +125,7 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
         )}
       </div>
       <p className="notification-hint">
-        You'll get a notification when rain starts at a station. No account needed.
+        Receive important forecast changes and data-source availability alerts. No account needed.
       </p>
     </section>
   );
