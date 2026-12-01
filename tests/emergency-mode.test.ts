@@ -130,7 +130,7 @@ describe("emergency D1 read conservation mode", () => {
         headers: { origin: "https://example.workers.dev" },
       });
 
-    for (const path of ["/api/stations", "/api/observations/aggregate"]) {
+    for (const path of ["/api/stations", "/api/observations/aggregate", "/api/indicators"]) {
       const res = await handleApi(req(path), db, opts);
       expect(res).not.toBeNull();
       expect(res!.status).toBe(503);
