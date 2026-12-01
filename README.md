@@ -88,6 +88,8 @@ src/
     send.ts                          web-push delivery + 404/410 cleanup
     rain.ts                          legacy rain-transition detection
     alerts.ts                        VAPID configuration helper
+    forecast.ts                      Open-Meteo forecast alert rules and deduplication
+    operational.ts                   source/station availability monitoring
     vapid.ts                         key helpers
 tests/                               vitest test suite (41 tests)
 docs/                                how-to guides
