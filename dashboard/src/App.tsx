@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
-import { fetchAggregates, fetchCurrentSummaries, fetchPrecipitationSamples, fetchStations } from "./api";
+import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
 import PeriodComparison from "./PeriodComparison";
 import { sourceLabel } from "./source";
-import type { AggregateResponse, CurrentSummary, ForecastResponse, PrecipitationSample, Station } from "./types";
+import type { AggregateResponse, CurrentSummary, EffectiveCurrentLocation, ForecastResponse, PrecipitationSample, Station } from "./types";
 
 const HOUR_OPTIONS = [6, 12, 24, 48, 72, 168, 720];
 
@@ -36,6 +36,19 @@ const SUMMARY_VARIABLES: VarDef[] = [
 
 const OPTIONAL_CHART_VARIABLES: VarDef[] = [{ key: "pressure_avg", label: "Pressure", unit: "hPa" }];
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00C49F", "#FF8042"];
+
+const EFFECTIVE_METRICS = [
+  { key: "temperature", label: "Temperature", decimals: 1 },
+  { key: "solar_radiation", label: "Solar radiation", decimals: 0 },
+  { key: "humidity", label: "Humidity", decimals: 0 },
+  { key: "pressure", label: "Pressure", decimals: 1 },
+  { key: "wind_speed", label: "Wind speed", decimals: 1 },
+  { key: "wind_gust", label: "Wind gust", decimals: 1 },
+  { key: "wind_direction", label: "Wind direction", decimals: 0 },
+  { key: "uv_index", label: "UV index", decimals: 1 },
+  { key: "cloud_cover", label: "Cloud cover", decimals: 0 },
+  { key: "visibility", label: "Visibility", decimals: 0 },
+] as const;
 
 const LATEST_METRICS = [
   { key: "temperature", label: "Temperature", unit: "°C", decimals: 1 },
@@ -117,6 +130,7 @@ export default function App() {
   const [data, setData] = useState<AggregateResponse | null>(null);
   const [aggregateLoading, setAggregateLoading] = useState(true);
   const [currentSummaries, setCurrentSummaries] = useState<CurrentSummary[]>([]);
+  const [effectiveCurrent, setEffectiveCurrent] = useState<EffectiveCurrentLocation[]>([]);
   const [currentLoading, setCurrentLoading] = useState(true);
   const [currentError, setCurrentError] = useState<string | null>(null);
   const [precipitationSamples, setPrecipitationSamples] = useState<PrecipitationSample[]>([]);
@@ -134,8 +148,13 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchCurrentSummaries()
-      .then((next) => { if (!cancelled) setCurrentSummaries(next); })
+    fetchCurrentReadings()
+      .then((next) => {
+        if (!cancelled) {
+          setCurrentSummaries(next.summaries);
+          setEffectiveCurrent(next.effectiveCurrent);
+        }
+      })
       .catch((e) => { if (!cancelled) setCurrentError(String(e)); })
       .finally(() => { if (!cancelled) setCurrentLoading(false); });
     return () => { cancelled = true; };
@@ -385,6 +404,53 @@ export default function App() {
               })}
             </div>
           </fieldset>
+          {effectiveCurrent.length > 0 && (
+            <section className="effective-current-section" aria-label="Consolidated current readings">
+              <div className="section-heading">
+                <h2>Consolidated current conditions</h2>
+                <span className="section-updated">Best valid value per variable</span>
+              </div>
+              <div className="effective-current-grid">
+                {effectiveCurrent.map((entry) => (
+                  <article className="latest-station-card effective-current-card" key={entry.location.id}>
+                    <header className="latest-station-header">
+                      <div>
+                        <h3>{entry.location.name}</h3>
+                        <span className="latest-source">Weather.com priority · Open-Meteo fallback</span>
+                      </div>
+                    </header>
+                    <dl className="latest-metric-grid">
+                      {EFFECTIVE_METRICS.map((metric) => {
+                        const reading = entry.values[metric.key];
+                        const numericValue = reading?.value ?? null;
+                        const uv = metric.key === "uv_index" && numericValue !== null ? uvInfo(numericValue) : null;
+                        const solar = metric.key === "solar_radiation" && numericValue !== null ? solarCategory(numericValue) : null;
+                        const color = solar?.color ?? uv?.color ?? (metric.key === "temperature" && numericValue !== null ? tempColor(numericValue) : undefined);
+                        return (
+                          <div className="latest-metric effective-current-metric" key={metric.key}>
+                            <dt>{metric.label}</dt>
+                            <dd style={{ color }}>
+                              {reading ? <>
+                                {numericValue!.toFixed(metric.decimals)}{reading.unit ? ` ${reading.unit}` : ""}
+                                {uv && <small> · {uv.label}</small>}
+                              </> : "–"}
+                            </dd>
+                            {reading && (
+                              <small className="effective-current-source">
+                                {sourceLabel(reading.source_id)}
+                                {reading.fallback && <span className="effective-fallback"> · fallback</span>}
+                                {" · "}{formatObservedAt(reading.observed_at)}
+                              </small>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
           <PeriodComparison
             stations={stations}
             selectedStations={selectedStations}
