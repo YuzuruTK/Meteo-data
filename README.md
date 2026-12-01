@@ -198,7 +198,7 @@ The dashboard currently consumes these Worker endpoints:
 | `GET /api/quality/comparisons` | Cross-source observation comparisons for data-quality analysis. |
 | `GET /api/forecast` | Open-Meteo forecast data, kept separate from observed data. |
 
-Date-range queries are limited to 30 days. The dashboard does not continuously poll the API: it loads data on entry and when relevant filters change.
+Date-range queries are limited to 30 days. Current station status and readings refresh every 5 minutes while the dashboard tab is visible, and refresh immediately when the user returns to it. The Indicators section refreshes hourly aggregates every 15 minutes while visible. Historical visualization queries still load on entry and when relevant filters change; they are not continuously polled.
 
 ### Dashboard development
 
