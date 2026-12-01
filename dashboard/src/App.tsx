@@ -107,24 +107,43 @@ export default function App() {
     .map((station) => station.id), [stations, selectedStationIds, enabledSourceIds]);
   useEffect(() => {
     let cancelled = false;
-    fetchStations(24)
-      .then((next) => { if (!cancelled) setStations(next); })
-      .catch((e) => { if (!cancelled) setError(String(e)); });
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchCurrentReadings()
-      .then((next) => {
-        if (!cancelled) {
-          setCurrentSummaries(next.summaries);
-          setEffectiveCurrent(next.effectiveCurrent);
+    let inFlight = false;
+    const refreshCurrentData = async () => {
+      if (cancelled || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      const [stationResult, summaryResult] = await Promise.allSettled([
+        fetchStations(24),
+        fetchCurrentReadings(),
+      ]);
+      if (!cancelled) {
+        if (stationResult.status === "fulfilled") {
+          setStations(stationResult.value);
+          setError(null);
+        } else {
+          setError(String(stationResult.reason));
         }
-      })
-      .catch((e) => { if (!cancelled) setCurrentError(String(e)); })
-      .finally(() => { if (!cancelled) setCurrentLoading(false); });
-    return () => { cancelled = true; };
+        if (summaryResult.status === "fulfilled") {
+          setCurrentSummaries(summaryResult.value.summaries);
+          setEffectiveCurrent(summaryResult.value.effectiveCurrent);
+          setCurrentError(null);
+        } else {
+          setCurrentError(String(summaryResult.reason));
+        }
+        setCurrentLoading(false);
+      }
+      inFlight = false;
+    };
+    void refreshCurrentData();
+    const interval = window.setInterval(() => void refreshCurrentData(), 5 * 60_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refreshCurrentData();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, []);
 
   useEffect(() => {
