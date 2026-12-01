@@ -115,6 +115,33 @@ class FakeD1 {
         // Stations query: latest-observation-per-station with a stale flag,
         // read from the materialized latest-state table (getStations reads
         // latest_weather_observations).
+        if (sql.includes("FROM latest_weather_observations l")) {
+          const results: Row[] = self.latest.flatMap((l) => {
+            const loc = self.locations.find((x) => x.id === l.location_id);
+            if (!loc) return [];
+            return [{
+              location_id: loc.id,
+              source_id: loc.source_id,
+              station_name: loc.name,
+              observed_at: l.observed_at,
+              temperature: l.temperature ?? null,
+              solar_radiation: l.solar_radiation ?? null,
+              humidity: l.humidity ?? null,
+              pressure: l.pressure ?? null,
+              wind_speed: l.wind_speed ?? null,
+              wind_direction: l.wind_direction ?? null,
+              wind_gust: l.wind_gust ?? null,
+              precipitation_rate: l.precipitation_rate ?? null,
+              precipitation_total: l.precipitation_total ?? null,
+              uv_index: l.uv_index ?? null,
+              cloud_cover: l.cloud_cover ?? null,
+              visibility: l.visibility ?? null,
+              updated_at: l.updated_at ?? l.observed_at,
+            }];
+          });
+          return { results };
+        }
+
         if (sql.includes("latest_weather_observations")) {
           const results: Row[] = [];
           for (const l of self.latest) {
@@ -325,9 +352,9 @@ describe("dashboard aggregation (rollup read path)", () => {
 describe("dashboard summary API", () => {
   it("returns the precomputed summary for /api/summary", async () => {
     const db = new FakeD1();
-    db.summary.push({
+    db.locations.push({ id: "loc-1", source_id: "weather-com-pws", name: "Ijuí" });
+    db.latest.push({
       location_id: "loc-1",
-      station_name: "Ijuí",
       observed_at: "2025-01-01T10:00:00Z",
       temperature: 20,
       humidity: 60,
