@@ -94,8 +94,14 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
         showSymbol:false,connectNulls:false,smooth:true,lineStyle:{width:2,color},
       });
     });
-    return baseOption(times,"°C",series);
-  },[stations,times,byStation]);
+    const forecastValues=times.map(time=>num(forecastMap.get(time)?.temperature));
+    if(forecastValues.some(value=>value!==null)){
+      series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
+    }
+    const option=baseOption(times,"°C",series);
+    option.legend={type:"scroll",top:4,left:8,right:8,data:[...stations.map(station=>station.name),"Open-Meteo forecast"],textStyle:{fontSize:11}};
+    return option;
+  },[stations,times,byStation,forecastMap]);
   const chartOptions=[
     {title:"Solar radiation",unit:"W/m²",option:makeOption("solar_radiation_avg","W/m²","area")},
     {title:"Humidity",unit:"%",option:makeOption("humidity_avg","%","line","humidity")},
