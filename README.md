@@ -106,27 +106,70 @@ See:
 
 ## Dashboard
 
-A simple web dashboard is served at the Worker's root (`/`). It shows hourly averages per meteorological variable, grouped by station, with a station selector and time-range filter.
+The dashboard is served from the Worker's root route (`/`) and is built with **React, TypeScript, Vite and Apache ECharts**. It is organized into three sections in the left navigation:
 
-- The dashboard is a **Vite + React + Recharts** app in `dashboard/`.
-- It reads from two public JSON endpoints:
-  - `GET /api/observations/aggregate?hours=N&station=ID` — hourly averages per station.
-  - `GET /api/stations?hours=N` — station list for the selector.
-- Build the dashboard with `npm run build:dashboard`; `npm run deploy` builds it automatically.
-- Run it locally with `npm run dev` (the Worker serves assets from `dashboard/dist`).
+- **Indicadores** — navigation area reserved for the data-quality audit. The audit itself is not implemented yet; this section currently displays an empty-state message. A possible interactive source-configuration interface is a future idea and is intentionally outside the current scope.
+- **Dados Atuais** — current readings and source/station status.
+- **Visualizações** — historical charts, time-range controls and CSV export.
 
-```
-dashboard/
-  index.html
-  package.json      Vite + React + Recharts app
-  src/App.tsx       dashboard UI (charts + table)
-  src/api.ts        fetch helpers for the public API
-  src/types.ts      shared dashboard types
-  vite.config.ts
-```
+### Dados Atuais
 
-The aggregation logic lives in `src/dashboard/aggregate.ts` (D1 queries) and `src/dashboard/api.ts` (public JSON handlers), routed from `src/worker.ts`.
+- Lists the configured weather sources and their stations, including each station's latest observation time and stale-data status.
+- Allows selecting and combining sources and stations; the selection is also used by the historical charts.
+- Shows the latest readings and the consolidated effective value for supported variables, using the backend's source-priority, freshness and physical-range rules.
+- Includes current precipitation information/comparisons where samples are available.
+- Open-Meteo current-model observations are treated as an independent observation source, not as a forecast fallback.
 
+### Visualizações
+
+- Supports rolling periods of **24 hours, 48 hours, 7 days and 30 days**, plus a custom start/end date range.
+- Uses a shared **5-minute time axis** for the historical charts, with a maximum query window of 30 days.
+- Source and station selections determine which series are displayed.
+- Charts currently cover temperature (including minimum/maximum range), solar radiation, humidity, atmospheric pressure, precipitation rate, UV index, wind speed and gusts, plus a wind-rose visualization.
+- Open-Meteo forecast values are shown as a separate dashed series where supported; forecast data is not mixed with historical observations.
+- Missing intervals remain gaps in the series instead of being connected across outages. Series use consistent colors across charts and their station identification.
+- Open-Meteo observations may be linearly interpolated onto the 5-minute axis only when bracketed by real observations no more than 20 minutes apart. There is no extrapolation; precipitation and wind gust values are not interpolated. Tooltips identify interpolated points.
+- The wind rose uses real observations only.
+
+### CSV export
+
+The export panel allows choosing:
+
+- Sources and stations.
+- Start and end dates (up to 30 days).
+- Individual variables and available statistics.
+
+The generated CSV uses 5-minute rows and includes source/station identifiers, UTC timestamp, observation count and an interpolation flag. Cloud cover and visibility are not currently exposed in the dashboard charts or export options because they are not available consistently enough for the current interface.
+
+### Dashboard API
+
+The dashboard currently consumes these Worker endpoints:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/stations` | Configured stations, latest observation timestamp and stale status. |
+| `GET /api/summary` | Current summaries and effective current values with the policy metadata used to select them. |
+| `GET /api/observations/aggregate` | Historical observations, with station filters, date range and granularity. The dashboard requests 5-minute data. |
+| `GET /api/observations/precipitation` | Raw precipitation samples used for period accumulation/comparison. |
+| `GET /api/quality/comparisons` | Cross-source observation comparisons for data-quality analysis. |
+| `GET /api/forecast` | Open-Meteo forecast data, kept separate from observed data. |
+
+Date-range queries are limited to 30 days. The dashboard does not continuously poll the API: it loads data on entry and when relevant filters change.
+
+### Dashboard development
+
+- Install dependencies with `npm --prefix dashboard ci`.
+- Run the dashboard development server with `npm --prefix dashboard run dev`.
+- Build and type-check it with `npm --prefix dashboard run build`.
+- Run dashboard tests with `npm --prefix dashboard test`.
+
+The dashboard source is in `dashboard/src/`; the Worker-side aggregation, current-value selection and API handlers are in `src/dashboard/` and `src/db/`. The production build is served through the Worker's static assets binding.
+
+### Current scope and next steps
+
+Implemented today: source/station selection, current readings, effective current values, historical visualizations, custom date ranges, 5-minute alignment, forecast display, CSV export and the three-section navigation.
+
+Planned, not yet implemented: the **data-quality audit** in Indicadores. A UI for configuring sources may be considered later, but source configuration remains outside the current dashboard scope.
 ## Scripts
 
 | Command | Description |
