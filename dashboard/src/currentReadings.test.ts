@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
+import type { CurrentSummary } from "./types";
+
+const makeSummary = (overrides: Partial<CurrentSummary> = {}): CurrentSummary => ({
+  location_id: "station-1",
+  source_id: "weather-com-pws",
+  station_name: "Ijuí",
+  observed_at: "2026-12-01T20:00:00.000Z",
+  temperature: null,
+  solar_radiation: null,
+  humidity: null,
+  pressure: null,
+  wind_speed: null,
+  wind_direction: null,
+  wind_gust: null,
+  precipitation_rate: null,
+  precipitation_total: null,
+  uv_index: null,
+  cloud_cover: null,
+  visibility: null,
+  updated_at: "2026-12-01T20:00:05.000Z",
+  ...overrides,
+});
+
+describe("current readings helpers", () => {
+  it("shows one shared timestamp only when every available record matches", () => {
+    const timestamp = "2026-12-01T20:00:00.000Z";
+    expect(getSharedObservedAt([makeSummary(), makeSummary({ location_id: "station-2" })])).toBe(timestamp);
+    expect(getSharedObservedAt([makeSummary(), makeSummary({ observed_at: "2026-12-01T19:55:00.000Z" })])).toBeNull();
+    expect(getSharedObservedAt([])).toBeNull();
+  });
+
+  it("formats wind direction as a compass bearing", () => {
+    expect(formatWindDirection(0)).toBe("N · 0°");
+    expect(formatWindDirection(225)).toBe("SW · 225°");
+    expect(formatWindDirection(360)).toBe("N · 0°");
+  });
+
+  it("builds concise insights only from values present in the latest record", () => {
+    expect(getCurrentInsights(makeSummary({
+      temperature: 32,
+      humidity: 78,
+      precipitation_rate: 0.8,
+      wind_speed: 42,
+      uv_index: 9,
+    }))).toEqual([
+      "High temperature",
+      "High humidity",
+      "Precipitation detected",
+      "Strong winds",
+      "Very high UV",
+    ]);
+    expect(getCurrentInsights(makeSummary({ pressure: 1013, cloud_cover: 80, visibility: 1000 }))).toEqual([]);
+  });
+});
