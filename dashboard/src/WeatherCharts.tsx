@@ -45,8 +45,21 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       const map=byStation.get(row.station_id)??new Map<string,AggregateRow>();
       map.set(row.hour,row);byStation.set(row.station_id,map);
     }
+    // Insert empty time buckets between observations so a total outage is also a visible break.
+    if(ordered.length>1){
+      const first=ordered[0]!.hour;
+      const parseUtc=(value:string)=>new Date(value.includes("T")?value:value.replace(" ","T")+":00Z").getTime();
+      const start=parseUtc(first),end=parseUtc(latest);
+      const step=granularity==="5m"?5*60_000:60*60_000;
+      if(Number.isFinite(start)&&Number.isFinite(end)&&end>=start){
+        for(let timestamp=start;timestamp<=end;timestamp+=step){
+          const date=new Date(timestamp);
+          timeSet.add(date.toISOString().slice(0,16).replace("T"," "));
+        }
+      }
+    }
     return {times:Array.from(timeSet).sort(),byStation,forecastMap};
-  },[rows,forecast]);
+  },[rows,forecast,granularity]);
   const {times,byStation,forecastMap}=prepared;
   // One color assignment is shared by every chart and by the station legend.
   const stationColors=useMemo(
