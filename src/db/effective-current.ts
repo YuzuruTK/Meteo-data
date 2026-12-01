@@ -137,28 +137,14 @@ export async function getEffectiveCurrentValues(
          ON meteo_loc.latitude = pws_loc.latitude
         AND meteo_loc.longitude = pws_loc.longitude
         AND meteo_loc.source_id = ?
-       LEFT JOIN weather_observations pws_obs
-         ON pws_obs.id = (
-           SELECT latest.id
-           FROM weather_observations latest
-           WHERE latest.location_id = pws_loc.id
-             AND latest.source_id = pws_loc.source_id
-             AND latest.observed_at >= ?
-             AND latest.observed_at <= ?
-           ORDER BY latest.observed_at DESC
-           LIMIT 1
-         )
-       LEFT JOIN weather_observations meteo_obs
-         ON meteo_obs.id = (
-           SELECT latest.id
-           FROM weather_observations latest
-           WHERE latest.location_id = meteo_loc.id
-             AND latest.source_id = meteo_loc.source_id
-             AND latest.observed_at >= ?
-             AND latest.observed_at <= ?
-           ORDER BY latest.observed_at DESC
-           LIMIT 1
-         )
+       LEFT JOIN latest_weather_observations pws_obs
+         ON pws_obs.location_id = pws_loc.id
+        AND pws_obs.observed_at >= ?
+        AND pws_obs.observed_at <= ?
+       LEFT JOIN latest_weather_observations meteo_obs
+         ON meteo_obs.location_id = meteo_loc.id
+        AND meteo_obs.observed_at >= ?
+        AND meteo_obs.observed_at <= ?
        WHERE pws_loc.source_id = ?
          AND pws_loc.latitude IS NOT NULL
          AND pws_loc.longitude IS NOT NULL
