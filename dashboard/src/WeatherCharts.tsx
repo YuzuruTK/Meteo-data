@@ -51,7 +51,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
   const makeSeries=(key:keyof AggregateRow,kind:"line"|"area"|"bar"="line")=>stations.map((station,index)=>({
     name:station.name,type:kind==="bar"?"bar":"line",
     data:times.map(time=>num(byStation.get(station.id)?.get(time)?.[key])),
-    smooth:kind!=="bar",showSymbol:false,connectNulls:false,
+    smooth:kind!=="bar",showSymbol:false,connectNulls:true,
     barMaxWidth:kind==="bar"?18:undefined,
     itemStyle:{color:COLORS[index%COLORS.length]},lineStyle:{width:2},
     areaStyle:kind==="area"?{opacity:0.14}:undefined,
@@ -71,7 +71,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
           default:return null;
         }
       });
-      if(values.some(value=>value!==null))series.push({name:forecastLabel,type:"line",data:values,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
+      if(values.some(value=>value!==null))series.push({name:forecastLabel,type:"line",data:values,showSymbol:false,connectNulls:true,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     return baseOption(times,unit,series);
   };
@@ -95,12 +95,12 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       series.push({
         name:station.name,type:"line",
         data:times.map(time=>num(byStation.get(station.id)?.get(time)?.temperature_avg)),
-        showSymbol:false,connectNulls:false,smooth:true,lineStyle:{width:2,color},
+        showSymbol:false,connectNulls:true,smooth:true,lineStyle:{width:2,color},
       });
     });
     const forecastValues=times.map(time=>num(forecastMap.get(time)?.temperature));
     if(forecastValues.some(value=>value!==null)){
-      series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
+      series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:true,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     const option=baseOption(times,"°C",series);
     option.legend={show:false};
@@ -116,7 +116,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     {title:"Visibility",unit:"m",option:makeOption("visibility_avg","m","line")},
     {title:"Wind speed and gusts",unit:"km/h",option:(()=>{
       const series=makeSeries("wind_speed_avg");
-      stations.forEach((station,index)=>series.push({name:`${station.name} gust`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.wind_gust_avg)),showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",color:COLORS[index%COLORS.length],opacity:0.8}}));
+      stations.forEach((station,index)=>series.push({name:`${station.name} gust`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.wind_gust_avg)),showSymbol:false,connectNulls:true,lineStyle:{type:"dashed",color:COLORS[index%COLORS.length],opacity:0.8}}));
       return baseOption(times,"km/h",series);
     })()},
   ];
