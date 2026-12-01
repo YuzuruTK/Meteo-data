@@ -12,6 +12,7 @@ import type { NormalizedWeatherObservation } from "../collector/types";
 
 export interface DashboardSummaryRow {
   location_id: string;
+  source_id: string;
   station_name: string;
   observed_at: string;
   temperature: number | null;
@@ -96,13 +97,14 @@ export async function getDashboardSummaries(
   const result = await db
     .prepare(
       `SELECT
-         location_id, station_name, observed_at,
+         ds.location_id, wl.source_id, ds.station_name, ds.observed_at,
          temperature, solar_radiation, humidity, pressure,
          wind_speed, wind_direction, wind_gust,
          precipitation_rate, precipitation_total,
          uv_index, cloud_cover, visibility, updated_at
-       FROM dashboard_summary
-       ORDER BY station_name ASC`,
+       FROM dashboard_summary ds
+       JOIN weather_locations wl ON wl.id = ds.location_id
+       ORDER BY ds.station_name ASC`,
     )
     .all<DashboardSummaryRow>();
   return result.results ?? [];
