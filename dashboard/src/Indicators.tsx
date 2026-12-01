@@ -101,7 +101,6 @@ export default function Indicators({ stations, summaries }: Props) {
   const metrics = useMemo(() => {
     const valid = rows.filter((row) => row.observation_count > 0);
     const solar = valid.filter((row) => row.solar_radiation_avg !== null && row.solar_radiation_avg > 0);
-    const uv = valid.filter((row) => row.uv_index_avg !== null && row.uv_index_avg >= 0);
     const maxSolar = valid.reduce<number | null>((max, row) => row.solar_radiation_max === null ? max : Math.max(max ?? -Infinity, row.solar_radiation_max), null);
     const maxUv = valid.reduce<number | null>((max, row) => row.uv_index_max === null ? max : Math.max(max ?? -Infinity, row.uv_index_max), null);
     const solarUvPairs = valid.filter((r) => r.solar_radiation_avg !== null && r.uv_index_avg !== null)
