@@ -109,3 +109,28 @@ avoid manually triggering collection if you only want to explore the snapshot.
 
 - The scheduled handler awaits the collection directly so Cloudflare can track completion and surface failures.
 - Logs are concise: a summary per run, plus per-request store/failure lines. No secrets are ever logged.
+
+## Build and deploy
+
+The root build command also builds the React dashboard before asking Wrangler to
+package the Worker:
+
+```bash
+npm run build
+```
+
+This installs the dashboard's own lockfile dependencies, runs its TypeScript
+check and production Vite build, then runs a Wrangler dry run. The generated
+`dashboard/dist` directory is therefore present before Wrangler reads the
+`assets.directory` configured in `wrangler.jsonc`.
+
+For a real deployment, use:
+
+```bash
+npm run deploy
+```
+
+In Cloudflare Workers Builds, keep the repository root as the root directory,
+set the **Build command** to `npm run build`, and the **Deploy command** to
+`npx wrangler deploy`. The build command must not be set to Wrangler's dry run
+alone, because that skips the dashboard compilation step.
