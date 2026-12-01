@@ -24,8 +24,6 @@ const EFFECTIVE_METRICS = [
   { key: "wind_gust", label: "Wind gust", decimals: 1 },
   { key: "wind_direction", label: "Wind direction", decimals: 0 },
   { key: "uv_index", label: "UV index", decimals: 1 },
-  { key: "cloud_cover", label: "Cloud cover", decimals: 0 },
-  { key: "visibility", label: "Visibility", decimals: 0 },
 ] as const;
 
 function localDateValue(date: Date): string {
