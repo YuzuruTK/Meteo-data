@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import EChart from "./EChart";
+import { translateValue, useI18n } from "./i18n";
 import { buildWindRoseCounts, WIND_DIRECTIONS, WIND_SPEED_BANDS } from "./windRose";
 import type { AggregateRow, ForecastResponse, Station } from "./types";
 interface Props { rows: AggregateRow[]; stations: Station[]; forecast: ForecastResponse | null; granularity: "5m" | "1h"; loading: boolean; }
@@ -27,6 +28,8 @@ function baseOption(times:string[],unit:string,series:Record<string,unknown>[]):
   };
 }
 export default function WeatherCharts({rows,stations,forecast,granularity,loading}:Props){
+  const {locale}=useI18n();
+  const forecastLabel=translateValue("Open-Meteo forecast",locale);
   const prepared=useMemo(()=>{
     const ordered=[...rows].sort((a,b)=>a.hour.localeCompare(b.hour));
     const latest=ordered.length?ordered[ordered.length-1]!.hour:"";
@@ -67,7 +70,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
           default:return null;
         }
       });
-      if(values.some(value=>value!==null))series.push({name:"Open-Meteo forecast",type:"line",data:values,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
+      if(values.some(value=>value!==null))series.push({name:forecastLabel,type:"line",data:values,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     return baseOption(times,unit,series);
   };
@@ -99,9 +102,9 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     const option=baseOption(times,"°C",series);
-    option.legend={type:"scroll",top:4,left:8,right:8,data:[...stations.map(station=>station.name),"Open-Meteo forecast"],textStyle:{fontSize:11}};
+    option.legend={type:"scroll",top:4,left:8,right:8,data:[...stations.map(station=>station.name),forecastLabel],textStyle:{fontSize:11}};
     return option;
-  },[stations,times,byStation,forecastMap]);
+  },[stations,times,byStation,forecastMap,forecastLabel]);
   const chartOptions=[
     {title:"Solar radiation",unit:"W/m²",option:makeOption("solar_radiation_avg","W/m²","area")},
     {title:"Humidity",unit:"%",option:makeOption("humidity_avg","%","line","humidity")},
