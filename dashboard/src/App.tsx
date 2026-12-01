@@ -3,7 +3,6 @@ import WeatherCharts from "./WeatherCharts";
 import DataExport from "./DataExport";
 import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
-import PeriodComparison from "./PeriodComparison";
 import { sourceLabel } from "./source";
 import type { AggregateResponse, CurrentSummary, EffectiveCurrentLocation, ForecastResponse, PrecipitationSample, Station } from "./types";
 
@@ -72,6 +71,7 @@ function tempColor(v: number): string {
   return "#e53935";
 }
 export default function App() {
+  const [activeTab, setActiveTab] = useState<"indicators" | "current" | "visualizations">("current");
   const [stations, setStations] = useState<Station[]>([]);
   const [selectedStationIds, setSelectedStationIds] = useState<string[] | null>(null);
   const [enabledSourceIds, setEnabledSourceIds] = useState<string[] | null>(null);
@@ -253,25 +253,47 @@ export default function App() {
   const selectAllCurrentSources = (checked: boolean) => setEnabledSourceIds(checked ? null : []);
   const selectAllCurrentStations = (checked: boolean) => setSelectedStationIds(checked ? null : []);
   return (
-    <div className="app">
-      <header className="header"><h1>Meteo Data Dashboard</h1><div className="controls">
-        <label>Time period<select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>{HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-      </div></header>
-      {rangePreset === "custom" && <div className="custom-range-controls">
-        <label>Start date<input type="date" value={customStartDate} max={customEndDate} onChange={(event) => setCustomStartDate(event.target.value)} /></label>
-        <label>End date<input type="date" value={customEndDate} min={customStartDate} max={localDateValue(new Date())} onChange={(event) => setCustomEndDate(event.target.value)} /></label>
-        <button type="button" onClick={() => {
-          if (!customStartDate || !customEndDate || customEndDate < customStartDate) { setRangeError("Choose a valid start and end date."); return; }
-          const next = dateRangeToUtc(customStartDate, customEndDate);
-          if (Date.parse(next.end) - Date.parse(next.start) > 30 * 24 * 60 * 60 * 1000) { setRangeError("The maximum selectable range is 30 days."); return; }
-          setRangeError(null); setAppliedRange(next);
-        }}>Apply range</button>
-        <span className="custom-range-hint">Dates use America/Sao_Paulo time · maximum range: 30 days.</span>
-      </div>}
-      {rangeError && <div className="error">{rangeError}</div>}
-      {error && <div className="error">{error}</div>}
-      {!data && !error && <div className="loading">Loading…</div>}
-      {(data || currentSummaries.length > 0 || stations.length > 0) && <main>
+    <div className="app dashboard-shell">
+      <aside className="sidebar" aria-label="Main navigation">
+        <div className="sidebar-brand"><span className="sidebar-brand-mark">M</span><span>Meteo Data</span></div>
+        <nav className="sidebar-nav">
+          <button type="button" className={activeTab === "indicators" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "indicators" ? "page" : undefined} onClick={() => setActiveTab("indicators")}>
+            <span className="sidebar-tab-icon">◫</span><span>Indicadores</span>
+          </button>
+          <button type="button" className={activeTab === "current" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "current" ? "page" : undefined} onClick={() => setActiveTab("current")}>
+            <span className="sidebar-tab-icon">◷</span><span>Dados Atuais</span>
+          </button>
+          <button type="button" className={activeTab === "visualizations" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "visualizations" ? "page" : undefined} onClick={() => setActiveTab("visualizations")}>
+            <span className="sidebar-tab-icon">▥</span><span>Visualizações</span>
+          </button>
+        </nav>
+        <div className="sidebar-footer">Weather monitoring</div>
+      </aside>
+      <div className="dashboard-main">
+        <header className="header">
+          <div><h1>Meteo Data Dashboard</h1><p className="page-subtitle">{activeTab === "indicators" ? "Indicadores" : activeTab === "current" ? "Dados Atuais" : "Visualizações"}</p></div>
+          {activeTab === "visualizations" && <div className="controls">
+            <label>Time period<select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>{HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          </div>}
+        </header>
+        {activeTab === "visualizations" && rangePreset === "custom" && <div className="custom-range-controls">
+          <label>Start date<input type="date" value={customStartDate} max={customEndDate} onChange={(event) => setCustomStartDate(event.target.value)} /></label>
+          <label>End date<input type="date" value={customEndDate} min={customStartDate} max={localDateValue(new Date())} onChange={(event) => setCustomEndDate(event.target.value)} /></label>
+          <button type="button" onClick={() => {
+            if (!customStartDate || !customEndDate || customEndDate < customStartDate) { setRangeError("Choose a valid start and end date."); return; }
+            const next = dateRangeToUtc(customStartDate, customEndDate);
+            if (Date.parse(next.end) - Date.parse(next.start) > 30 * 24 * 60 * 60 * 1000) { setRangeError("The maximum selectable range is 30 days."); return; }
+            setRangeError(null); setAppliedRange(next);
+          }}>Apply range</button>
+          <span className="custom-range-hint">Dates use America/Sao_Paulo time · maximum range: 30 days.</span>
+        </div>}
+        {rangeError && activeTab === "visualizations" && <div className="error">{rangeError}</div>}
+        {error && <div className="error">{error}</div>}
+        {!data && !error && <div className="loading">Loading…</div>}
+        {(data || currentSummaries.length > 0 || stations.length > 0) && (
+          <main className="dashboard-page-content">
+            {activeTab === "indicators" && <section className="empty-tab" aria-label="Indicators"><span className="empty-tab-mark">◫</span><h2>Indicadores</h2><p>Esta área ainda não possui indicadores configurados.</p></section>}
+            {activeTab === "current" && (
         <section className="summary current-section" aria-label="Latest readings">
           <div className="section-heading">
             <h2>Latest readings</h2>
@@ -385,26 +407,22 @@ export default function App() {
               </div>
             </section>
           )}
-          <PeriodComparison
-            stations={stations}
-            selectedStations={selectedStations}
-            hours={hours}
-            rows={data && data.filters.hours === hours ? data.rows : []}
-            loading={aggregateLoading}
-            precipitationSamples={precipitationSamples}
-            precipitationLoading={precipitationLoading}
-            precipitationError={precipitationError}
-          />
           {currentError && <p className="current-error">{currentError}</p>}
           {currentLoading && <p className="empty-current">Loading…</p>}
           {!currentLoading && !currentError && currentSummaries.length === 0 && <p className="empty-current">No current readings available</p>}
         </section>
-        <section className="graphic-section" aria-label="Graphic Data">
+            )}
+            {activeTab === "visualizations" && (
+              <section className="graphic-section" aria-label="Graphic Data">
           <h2 className="major-section-title">Graphic Data</h2>
         <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
-        </section>
-        <DataExport stations={stations} />
+              </section>
+                    <DataExport stations={stations} />
       </main>}
+            )}
+          </main>
+        )}
+      </div>
     </div>
   );
 }
