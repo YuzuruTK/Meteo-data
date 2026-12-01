@@ -1,0 +1,115 @@
+import { useMemo } from "react";
+import EChart from "./EChart";
+import { buildWindRoseCounts, WIND_DIRECTIONS, WIND_SPEED_BANDS } from "./windRose";
+import type { AggregateRow, ForecastResponse, Station } from "./types";
+interface Props { rows: AggregateRow[]; stations: Station[]; forecast: ForecastResponse | null; granularity: "5m" | "1h"; }
+const COLORS=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#dc2626"];
+function num(value:unknown):number|null{return typeof value==="number"&&Number.isFinite(value)?Math.round(value*100)/100:null;}
+function displayTime(value:string):string{
+  const normalized=value.includes("T")?value:value.replace(" ","T");
+  const date=new Date(normalized.length===16?`${normalized}:00Z`:normalized);
+  return Number.isNaN(date.getTime())?value:date.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+function forecastHour(value:string):string{
+  const date=new Date(value);
+  return `${date.toISOString().slice(0,10)} ${date.toISOString().slice(11,13)}:00`;
+}
+function baseOption(times:string[],unit:string,series:Record<string,unknown>[]):Record<string,unknown>{
+  return {
+    animation:false,aria:{enabled:true},tooltip:{trigger:"axis",axisPointer:{type:"cross"}},
+    legend:{type:"scroll",top:4,left:8,right:8,textStyle:{fontSize:11}},
+    grid:{left:58,right:22,top:48,bottom:76,containLabel:true},
+    xAxis:{type:"category",boundaryGap:false,data:times,axisLabel:{hideOverlap:true,fontSize:10,formatter:(value:string)=>displayTime(value)}},
+    yAxis:{type:"value",name:unit,scale:true},
+    dataZoom:[{type:"inside",xAxisIndex:0,filterMode:"none"},{type:"slider",xAxisIndex:0,height:18,bottom:16}],
+    series,
+  };
+}
+export default function WeatherCharts({rows,stations,forecast,granularity}:Props){
+  const prepared=useMemo(()=>{
+    const ordered=[...rows].sort((a,b)=>a.hour.localeCompare(b.hour));
+    const latest=ordered.length?ordered[ordered.length-1]!.hour:"";
+    const timeSet=new Set(ordered.map(row=>row.hour));
+    const forecastMap=new Map<string,ForecastResponse["hourly"][number]>();
+    for(const item of forecast?.hourly??[]){
+      const key=forecastHour(item.time);
+      if(!latest||key>latest){forecastMap.set(key,item);timeSet.add(key);}
+    }
+    const byStation=new Map<string,Map<string,AggregateRow>>();
+    for(const row of ordered){
+      const map=byStation.get(row.station_id)??new Map<string,AggregateRow>();
+      map.set(row.hour,row);byStation.set(row.station_id,map);
+    }
+    return {times:Array.from(timeSet).sort(),byStation,forecastMap};
+  },[rows,forecast]);
+  const {times,byStation,forecastMap}=prepared;
+  const makeSeries=(key:keyof AggregateRow,kind:"line"|"area"|"bar"="line")=>stations.map((station,index)=>({
+    name:station.name,type:kind==="bar"?"bar":"line",
+    data:times.map(time=>num(byStation.get(station.id)?.get(time)?.[key])),
+    smooth:kind!=="bar",showSymbol:false,connectNulls:false,
+    barMaxWidth:kind==="bar"?18:undefined,
+    itemStyle:{color:COLORS[index%COLORS.length]},lineStyle:{width:2},
+    areaStyle:kind==="area"?{opacity:0.14}:undefined,
+  }) as Record<string,unknown>);
+  const makeOption=(key:keyof AggregateRow,unit:string,kind:"line"|"area"|"bar"="line",forecastKey?:string)=>{
+    const series=makeSeries(key,kind);
+    if(forecastKey){
+      const values=times.map(time=>{
+        const item=forecastMap.get(time);if(!item)return null;
+        switch(forecastKey){
+          case "temperature":return num(item.temperature);
+          case "humidity":return num(item.humidity);
+          case "pressure":return num(item.surfacePressure);
+          case "wind":return num(item.windSpeed);
+          case "precipitation":return num(item.precipitation);
+          case "cloud":return num(item.cloudCover);
+          default:return null;
+        }
+      });
+      if(values.some(value=>value!==null))series.push({name:"Open-Meteo forecast",type:"line",data:values,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
+    }
+    return baseOption(times,unit,series);
+  };
+  const temperatureOption=useMemo(()=>{
+    const series=makeSeries("temperature_avg");
+    stations.forEach((station,index)=>{
+      const color=COLORS[index%COLORS.length];
+      for(const [label,key] of [["min","temperature_min"],["max","temperature_max"]] as const){
+        series.push({name:`${station.name} ${label}`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.[key])),showSymbol:false,connectNulls:false,lineStyle:{type:"dotted",width:1,opacity:0.45,color},emphasis:{disabled:true}});
+      }
+    });
+    return baseOption(times,"°C",series);
+  },[stations,times,byStation]);
+  const chartOptions=[
+    {title:"Solar radiation",unit:"W/m²",option:makeOption("solar_radiation_avg","W/m²","area")},
+    {title:"Humidity",unit:"%",option:makeOption("humidity_avg","%","line","humidity")},
+    {title:"Atmospheric pressure",unit:"hPa",option:makeOption("pressure_avg","hPa","line","pressure")},
+    {title:"Precipitation rate",unit:"mm/h",option:makeOption("precipitation_rate_avg","mm/h","bar","precipitation")},
+    {title:"UV index",unit:"",option:makeOption("uv_index_avg","","area")},
+    {title:"Cloud cover",unit:"%",option:makeOption("cloud_cover_avg","%","area","cloud")},
+    {title:"Visibility",unit:"m",option:makeOption("visibility_avg","m","line")},
+    {title:"Wind speed and gusts",unit:"km/h",option:(()=>{
+      const series=makeSeries("wind_speed_avg");
+      stations.forEach((station,index)=>series.push({name:`${station.name} gust`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.wind_gust_avg)),showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",color:COLORS[index%COLORS.length],opacity:0.8}}));
+      return baseOption(times,"km/h",series);
+    })()},
+  ];
+  const counts=buildWindRoseCounts(rows,stations.map(station=>station.id));
+  const roseOption:Record<string,unknown>={
+    animation:false,tooltip:{trigger:"item"},legend:{type:"scroll",bottom:0,textStyle:{fontSize:11}},
+    polar:{radius:["12%","78%"]},angleAxis:{type:"category",data:WIND_DIRECTIONS,startAngle:90,axisLabel:{fontSize:10}},
+    radiusAxis:{min:0,axisLabel:{fontSize:9}},
+    series:WIND_SPEED_BANDS.map((band,index)=>({name:band.name,type:"bar",coordinateSystem:"polar",stack:"wind-speed",emphasis:{focus:"series"},data:counts[index]})),
+  };
+  const empty=rows.length===0||stations.length===0;
+  return <div className="weather-charts">
+    <section className="chart-card chart-card-primary">
+      <div className="chart-heading"><h2>Temperature (°C)</h2><span>{granularity==="5m"?"5-minute observations":"Hourly averages"}</span></div>
+      {empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={temperatureOption} label="Temperature time series" height={340}/>}
+    </section>
+    <section className="weather-chart-grid">
+      {chartOptions.map(chart=><article className="chart-card" key={chart.title}><h2>{chart.title}{chart.unit?` (${chart.unit})`:""}</h2>{empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={chart.option} label={chart.title}/>}</article>)}
+      <article className="chart-card"><h2>Wind rose</h2>{empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={roseOption} label="Wind rose by direction and speed" height={340}/>}</article>
+    </section>
+  </div>;
+}
