@@ -29,6 +29,10 @@ jobs:
       - name: Install Worker dependencies
         run: npm ci
 
+      - name: Audit Worker dependencies
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
       - name: Check Worker types
         run: npm run typecheck
 
@@ -37,6 +41,10 @@ jobs:
 
       - name: Build dashboard and validate Worker bundle
         run: npm run build
+
+      - name: Audit dashboard dependencies
+        run: npm --prefix dashboard audit --audit-level=high
+        continue-on-error: true
 
       - name: Test dashboard
         run: npm --prefix dashboard test
