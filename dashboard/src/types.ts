@@ -89,3 +89,31 @@ export interface ForecastResponse {
   generatedAt: string;
   hourly: ForecastHourly[];
 }
+
+
+export type EffectiveWeatherVariable =
+  | "temperature"
+  | "solar_radiation"
+  | "humidity"
+  | "pressure"
+  | "wind_speed"
+  | "wind_direction"
+  | "wind_gust"
+  | "uv_index"
+  | "cloud_cover"
+  | "visibility";
+
+export interface EffectiveWeatherValue {
+  value: number;
+  unit: string;
+  source_id: "weather-com-pws" | "open-meteo-current";
+  location_id: string;
+  observed_at: string;
+  age_minutes: number;
+  fallback: boolean;
+}
+
+export interface EffectiveCurrentLocation {
+  location: { id: string; name: string; latitude: number; longitude: number };
+  values: Record<EffectiveWeatherVariable, EffectiveWeatherValue | null>;
+}
