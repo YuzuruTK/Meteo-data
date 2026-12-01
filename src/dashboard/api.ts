@@ -102,7 +102,7 @@ export async function handleApi(
     if (emergency.readOnlyEmergency) return emergencyResponse();
     const query=readQuery(url);
     if(query.invalidRange)return json({error:"Invalid date range. Provide start and end within the 30-day limit."},400,origin);
-    const useRaw=query.granularity==="5m"&&(query.hours??24)<=48;
+    const useRaw=query.granularity==="5m";
     const aggregates=useRaw?await getRecentObservations(db,query):await getHourlyAverages(db,query);
     return json({columns:AGGREGATE_COLUMNS,rows:aggregates,filters:{
       hours:query.hours??24,station:query.station??null,stations:query.stations??(query.station?[query.station]:null),
