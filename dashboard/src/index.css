@@ -276,3 +276,14 @@ td:last-child, th:last-child { text-align: right; }
 .effective-current-metric { padding-bottom: 4px; border-bottom: 1px solid #f0f2f4; }
 .effective-current-source { display: block; margin-top: 2px; color: #7b8794; font-size: 0.62rem; line-height: 1.25; overflow-wrap: anywhere; }
 .effective-fallback { color: #946200; font-weight: 700; }
+
+
+/* Shared time-range controls and responsive ECharts panels. */
+.custom-range-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:-6px 0 18px;padding:12px 14px;border:1px solid #d9e0e7;border-radius:10px;background:#fff}
+.custom-range-controls label{display:grid;gap:4px;color:#52606d;font-size:.82rem}
+.custom-range-controls input{min-height:36px;padding:6px 9px;border:1px solid #cbd2d9;border-radius:6px;background:#fff;color:#1f2933;font:inherit}
+.custom-range-controls button{min-height:36px;padding:7px 13px;border:1px solid #1769aa;border-radius:6px;background:#1769aa;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.weather-charts{min-width:0}.chart-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+.chart-heading span{color:#7b8794;font-size:.78rem}.weather-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.weather-chart-grid .chart-card{min-width:0}.echart{width:100%;min-width:0}.chart-empty{min-height:180px;display:grid;place-items:center;color:#7b8794}
+@media(max-width:760px){.weather-chart-grid{grid-template-columns:minmax(0,1fr)}.custom-range-controls{align-items:stretch}.custom-range-controls label,.custom-range-controls input,.custom-range-controls button{width:100%}}
