@@ -104,6 +104,22 @@ See:
 - [docs/ADDING-A-LOCATION.md](docs/ADDING-A-LOCATION.md) — add a location to an existing source.
 - [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md) — enable anonymous rain-alert push notifications.
 
+## Weather notifications and alerts
+
+The dashboard supports anonymous browser Web Push subscriptions (no account required). Users enable or disable notifications from the **Weather Alerts** card in **Dados Atuais**.
+
+The Worker evaluates alerts after every five-minute collection cycle:
+
+- **Forecast conditions (Open-Meteo):** low temperature (≤ 5°C), large temperature range (≥ 10°C), rapid hourly temperature change (≥ 5°C), rain probability, strong wind (≥ 50 km/h), wind gusts (≥ 70 km/h), high UV index (≥ 8), and heavy hourly precipitation (≥ 10 mm).
+- **Source availability:** if every configured location for a source fails to provide a fresh observation for three consecutive collection cycles, a source outage alert is sent.
+- **Station availability:** if an individual station fails to provide a fresh observation for three consecutive cycles while other locations in its source remain healthy, a station outage alert is sent.
+- **Recovery:** one recovery notification is sent when a source or station resumes providing fresh observations.
+- **Deduplication:** persistent D1 state prevents repeated alerts for the same forecast event or continuous outage. Expired Web Push subscriptions (HTTP 404/410) are automatically removed.
+
+Forecast thresholds are configurable through the `FORECAST_*` variables in `wrangler.jsonc`. The default forecast horizon is 24 hours. Operational alerts require three consecutive five-minute cycles (approximately 15 minutes).
+
+Apply the D1 migrations before enabling the Worker changes. The new `0008_operational_alert_state.sql` migration stores operational alert transitions. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and optionally `VAPID_SUBJECT` as Worker secrets; see [docs/SECRETS.md](docs/SECRETS.md) and [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md).
+
 ## Dashboard
 
 The dashboard is served from the Worker's root route (`/`) and is built with **React, TypeScript, Vite and Apache ECharts**. It is organized into three sections in the left navigation:
