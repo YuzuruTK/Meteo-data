@@ -132,7 +132,7 @@ export default function App() {
         });
         if (!cancelled) setData(next);
       } catch (e) {
-        if (!cancelled && !(e instanceof DOMException && e.name === "AbortError")) setError(String(e));
+        if (!cancelled && !(e instanceof DOMException && e.name === "AbortError")) setError("Could not load historical chart data. Please try again.");
       } finally {
         if (!cancelled) setAggregateLoading(false);
       }
@@ -184,7 +184,7 @@ export default function App() {
       try {
         const next = await fetchForecast();
         if (!cancelled && next) setForecast(next);
-      } catch (e) { if (!cancelled) setError(String(e)); }
+      } catch (e) { if (!cancelled) setError("Could not load the forecast. Please try again."); }
     };
     void refresh();
     return () => {
