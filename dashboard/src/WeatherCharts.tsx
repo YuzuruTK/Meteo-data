@@ -93,7 +93,6 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
           case "pressure":return num(item.surfacePressure);
           case "wind":return num(item.windSpeed);
           case "precipitation":return num(item.precipitation);
-          case "cloud":return num(item.cloudCover);
           default:return null;
         }
       });
@@ -138,8 +137,6 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     {title:"Atmospheric pressure",unit:"hPa",option:makeOption("pressure_avg","hPa","line","pressure")},
     {title:"Precipitation rate",unit:"mm/h",option:makeOption("precipitation_rate_avg","mm/h","bar","precipitation")},
     {title:"UV index",unit:"",option:makeOption("uv_index_avg","","area")},
-    {title:"Cloud cover",unit:"%",option:makeOption("cloud_cover_avg","%","area","cloud")},
-    {title:"Visibility",unit:"m",option:makeOption("visibility_avg","m","line")},
     {title:"Wind speed and gusts",unit:"km/h",option:(()=>{
       const series=makeSeries("wind_speed_avg");
       stations.forEach(station=>{const color=colorFor(station);series.push({name:`${station.name} gust`,type:"line",data:times.map(time=>num(byStation.get(station.id)?.get(time)?.wind_gust_avg)),showSymbol:false,connectNulls:false,itemStyle:{color},lineStyle:{type:"dashed",color,opacity:0.8}});});
