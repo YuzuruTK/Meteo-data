@@ -4,10 +4,11 @@ import { handleApi } from "./dashboard/api";
 import { handleForecastApi } from "./forecast/api";
 import { getForecast } from "./forecast/open-meteo";
 import { handlePushApi } from "./push/api";
-import { runRainAlerts, buildPushSendOptions } from "./push/alerts";
+import { buildPushSendOptions } from "./push/alerts";
+import { runOperationalAlerts } from "./push/operational";
 import { getForecastAlertConfig, runForecastAlerts } from "./push/forecast";
 import { sendPushNotifications } from "./push/send";
-import { loadLatestStations } from "./db/latest";
+
 import type { Env } from "./db/types";
 
 /**
@@ -76,7 +77,7 @@ export default {
 };
 
 /** Evaluate observation and forecast alerts after a successful collection. */
-async function maybeRunWeatherAlerts(env: Env): Promise<void> {
+async function maybeRunWeatherAlerts(env: Env, run: Awaited<ReturnType<typeof runCollection>>, sources: ReturnType<typeof loadEnabledSources>): Promise<void> {
   // Emergency D1 read conservation (docs/emergency-d1-mode.md): skip all
   // alert processing and its D1 reads. Absent/unset keeps default behavior.
   if (env.DISABLE_ALERTS === "true") {
@@ -158,7 +159,7 @@ async function handleTrigger(request: Request, env: Env): Promise<Response> {
 
   const sources = loadEnabledSources();
   const run = await runCollection(sources, env);
-  if (run.requests_succeeded > 0) await maybeRunWeatherAlerts(env);
+  await maybeRunWeatherAlerts(env, run, sources);
 
   return Response.json({
     run_id: run.id,
