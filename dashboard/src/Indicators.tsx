@@ -84,7 +84,7 @@ export default function Indicators({ stations, summaries }: Props) {
       const stationRows = rowsByStation.get(station.id) ?? [];
       const onlineHours = new Set(stationRows.filter((row) => row.observation_count > 0).map((row) => row.hour.slice(0, 13))).size;
       const availability = Math.min(100, onlineHours / WINDOW_HOURS * 100);
-      const latest = summaryByStation.get(station.id)?.observed_at ?? stationRows[stationRows.length - 1]?.hour ?? null;
+      const latest = station.last_observed_at ?? summaryByStation.get(station.id)?.observed_at ?? stationRows[stationRows.length - 1]?.hour ?? null;
       return { station, availability, health: healthFor(latest), latest, onlineHours };
     });
     const sources = Array.from(new Set(stations.map((station) => station.source_id))).map((sourceId) => {
@@ -129,6 +129,7 @@ export default function Indicators({ stations, summaries }: Props) {
     const peakSolarHour = byHour.reduce((best, item) => item.solar !== null && (best.solar === null || item.solar > best.solar) ? item : best, byHour[0]!);
     const peakUvHour = byHour.reduce((best, item) => item.uv !== null && (best.uv === null || item.uv > best.uv) ? item : best, byHour[0]!);
     return {
+      sourceCount: new Set(valid.map((row) => row.source_id).filter((value): value is string => Boolean(value))).size,
       maxSolar, maxUv, solarUvCorrelation: correlation(solarUvPairs),
       solarHumidityCorrelation: correlation(solarHumidityPairs), solarTempCorrelation: correlation(solarTempPairs),
       byHour, periods, peakSolarHour, peakUvHour, solarSamples: solar.length,
@@ -191,7 +192,7 @@ export default function Indicators({ stations, summaries }: Props) {
     <div className="indicator-overview indicator-correlations">
       <Metric label="Radiação × temperatura" value={fmt(metrics.solarTempCorrelation, 2)} detail="Correlação de Pearson (r)" />
       <Metric label="Radiação × umidade" value={fmt(metrics.solarHumidityCorrelation, 2)} detail="Correlação de Pearson (r)" />
-      <Metric label="Amostras com radiação" value={String(metrics.solarSamples)} detail="Registros horários válidos" />
+      <Metric label="Amostras com radiação" value={String(metrics.solarSamples)} detail="Registros horários válidos" /><Metric label="Fontes consideradas" value={String(metrics.sourceCount)} detail="Fontes com dados no período" />
     </div>
     <p className="indicator-disclaimer">Correlação varia de −1 a +1 e indica associação linear, não causa e efeito. Resultados dependem da cobertura, localização e período disponível de cada estação.</p>
   </section>;
