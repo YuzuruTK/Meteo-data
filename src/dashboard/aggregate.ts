@@ -68,11 +68,10 @@ export interface HourlyAverageRow {
 }
 
 export interface AggregationOptions {
-  /** Number of recent hours to include. Defaults to 24. */
   hours?: number;
-  /** Filter to a single station (weather_locations.id). */
+  start?: string;
+  end?: string;
   station?: string;
-  /** Filter to several stations (weather_locations.id). */
   stations?: string[];
 }
 
@@ -85,11 +84,10 @@ export interface PrecipitationSampleRow {
 }
 
 export interface PrecipitationSamplesOptions {
-  /** Number of recent hours to include. Defaults to 24. */
   hours?: number;
-  /** Filter to a single station (weather_locations.id). */
+  start?: string;
+  end?: string;
   station?: string;
-  /** Filter to several stations (weather_locations.id). */
   stations?: string[];
 }
 
@@ -149,16 +147,19 @@ export async function getHourlyAverages(
   const hoursClamped = clampAggregationHours(opts.hours);
 
   const bindings: string[] = [];
-  const where: string[] = [
-    // `hour` is stored as "YYYY-MM-DD HH:00" (UTC) and strftime() emits the
-    // same format, so this is a correct lexicographic range comparison AND a
-    // sargable index range scan on idx_obs_hourly_hour. (Comparing a stored
-    // ISO-8601 string against datetime() output lexicographically would be
-    // wrong — 'T' > ' ' — which is why the raw-table queries wrapped the
-    // column in datetime(); the rollup's hour format needs no such wrap.)
-    `h.hour >= strftime('%Y-%m-%d %H:00', 'now', '-${hoursClamped} hours')`,
-    stationWhere("h.location_id", opts, bindings),
-  ];
+  const where: string[] = [];
+  if (opts.start && opts.end) {
+    const startDate = new Date(opts.start);
+    const endDate = new Date(opts.end);
+    startDate.setUTCMinutes(0, 0, 0);
+    if (endDate.getUTCMinutes() || endDate.getUTCSeconds() || endDate.getUTCMilliseconds()) endDate.setUTCHours(endDate.getUTCHours() + 1);
+    endDate.setUTCMinutes(0, 0, 0);
+    where.push("h.hour >= ? AND h.hour < ?");
+    bindings.push(`${startDate.toISOString().slice(0,13).replace("T"," ")}:00`, `${endDate.toISOString().slice(0,13).replace("T"," ")}:00`);
+  } else {
+    where.push(`h.hour >= strftime('%Y-%m-%d %H:00', 'now', '-${hoursClamped} hours')`);
+  }
+  where.push(stationWhere("h.location_id", opts, bindings));
 
   const sql = `
     SELECT
@@ -196,6 +197,44 @@ export async function getHourlyAverages(
   const stmt = db.prepare(sql);
   const result = bindings.length > 0 ? stmt.bind(...bindings) : stmt;
   return result.all<HourlyAverageRow>().then((r) => r.results ?? []);
+}
+
+/**
+ * Read high-resolution observations for short chart windows. The API limits
+ * this indexed raw-table path to 48 hours; longer periods use hourly rollups.
+ */
+export async function getRecentObservations(db: D1Database, opts: AggregationOptions = {}): Promise<HourlyAverageRow[]> {
+  if (opts.stations && opts.stations.length === 0) return [];
+  let resolved = opts;
+  if (!opts.station && !opts.stations) {
+    const locations = await db.prepare("SELECT id FROM weather_locations ORDER BY id ASC").all<{id:string}>();
+    const ids = (locations.results ?? []).map((row) => row.id);
+    if (!ids.length) return [];
+    resolved = {...opts,stations:ids};
+  }
+  const hours = clampAggregationHours(resolved.hours);
+  const end = resolved.end ? new Date(resolved.end) : new Date();
+  const start = resolved.start ? new Date(resolved.start) : new Date(end.getTime()-hours*3_600_000);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end<=start) return [];
+  const bindings:string[]=[];
+  const filter=stationWhere("o.location_id",resolved,bindings);
+  bindings.push(start.toISOString(),end.toISOString());
+  const sql=`
+    SELECT o.location_id AS station_id, wl.name AS station_name,
+      strftime('%Y-%m-%d %H:%M',o.observed_at) AS hour, 1 AS observation_count,
+      o.temperature AS temperature_avg,o.temperature AS temperature_min,o.temperature AS temperature_max,
+      o.solar_radiation AS solar_radiation_avg,o.solar_radiation AS solar_radiation_min,o.solar_radiation AS solar_radiation_max,
+      o.humidity AS humidity_avg,o.humidity AS humidity_min,o.humidity AS humidity_max,
+      o.pressure AS pressure_avg,o.wind_speed AS wind_speed_avg,o.wind_direction AS wind_direction_avg,
+      o.wind_gust AS wind_gust_avg,o.precipitation_rate AS precipitation_rate_avg,
+      o.precipitation_total AS precipitation_total_avg,o.uv_index AS uv_index_avg,o.uv_index AS uv_index_max,
+      o.cloud_cover AS cloud_cover_avg,o.visibility AS visibility_avg
+    FROM weather_observations o JOIN weather_locations wl ON wl.id=o.location_id
+    WHERE ${filter} AND o.observed_at>=? AND o.observed_at<?
+    ORDER BY o.observed_at ASC,o.location_id ASC
+  `;
+  const stmt=db.prepare(sql);const result=bindings.length?stmt.bind(...bindings):stmt;
+  return result.all<HourlyAverageRow>().then(r=>r.results??[]);
 }
 
 /**
@@ -239,15 +278,14 @@ export async function getPrecipitationSamples(
 
   const hoursClamped = clampAggregationHours(resolved.hours);
   const now = Date.now();
-  // Match the aggregate query, which bounds `hour` with strftime(..., '%H:00').
-  // Rain must start at the same UTC hour boundary, not an exact millisecond.
-  const cutoff = new Date(now - hoursClamped * 3_600_000);
-  cutoff.setUTCMinutes(0, 0, 0);
+  const cutoff = resolved.start ? new Date(resolved.start) : new Date(now-hoursClamped*3_600_000);
+  if (!resolved.start) cutoff.setUTCMinutes(0,0,0);
   const cutoffIso = cutoff.toISOString();
-  const lookbackIso = new Date(cutoff.getTime() - 3_600_000).toISOString();
-  const bindings: string[] = [];
-  const where = stationWhere("location_id", resolved, bindings);
-  bindings.push(lookbackIso);
+  const endIso = resolved.end ? new Date(resolved.end).toISOString() : new Date(now).toISOString();
+  const lookbackIso = new Date(cutoff.getTime()-3_600_000).toISOString();
+  const bindings:string[]=[];
+  const where=stationWhere("location_id",resolved,bindings);
+  bindings.push(lookbackIso,endIso);
 
   const sql = `
     SELECT
@@ -258,6 +296,7 @@ export async function getPrecipitationSamples(
     FROM weather_observations
     WHERE ${where}
       AND observed_at > ?
+      AND observed_at <= ?
     ORDER BY location_id ASC, observed_at ASC
   `;
 
