@@ -12,12 +12,6 @@ interface NotificationSettingsProps {
   onError?: (message: string) => void;
 }
 
-/**
- * "Weather Alerts" settings section.
- *
- * Shows the browser notification permission status and lets the user enable
- * or disable anonymous web-push weather alerts. No account is required.
- */
 export default function NotificationSettings({ onError }: NotificationSettingsProps) {
   const [supported] = useState(() => isPushSupported());
   const [permission, setPermission] = useState<NotificationPermission | "unavailable">(
@@ -26,7 +20,6 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
   const [state, setState] = useState<NotificationState>("checking");
   const [busy, setBusy] = useState(false);
 
-  // On mount, determine whether a subscription already exists.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -35,10 +28,8 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
         return;
       }
       try {
-        const sub = await getExistingSubscription();
-        if (!cancelled) {
-          setState(sub ? "subscribed" : "not-subscribed");
-        }
+        const subscription = await getExistingSubscription();
+        if (!cancelled) setState(subscription ? "subscribed" : "not-subscribed");
       } catch {
         if (!cancelled) setState("not-subscribed");
       }
@@ -74,59 +65,61 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
     }
   };
 
-  if (!supported) {
-    return (
-      <section className="chart-card">
-        <h2>🔔 Weather Alerts</h2>
-        <p className="notification-hint">
-          Push notifications are not supported in this browser.
-        </p>
-      </section>
-    );
-  }
-
   const permissionLabel =
-    permission === "granted"
-      ? "Allowed"
-      : permission === "denied"
-        ? "Blocked"
-        : permission === "default"
-          ? "Ask"
-          : "Unavailable";
+    permission === "granted" ? "Allowed" :
+    permission === "denied" ? "Blocked" :
+    permission === "default" ? "Not requested" : "Unavailable";
+  const stateLabel =
+    state === "checking" ? "Checking" :
+    state === "subscribed" ? "Enabled" :
+    state === "unsupported" ? "Unavailable" : "Disabled";
 
   return (
-    <section className="chart-card notification-card">
-      <h2>🔔 Weather Alerts</h2>
-      <div className="notification-row">
-        <span className="notification-label">Status</span>
-        <span className="notification-permission">
-          {permission === "granted" ? "✅" : permission === "denied" ? "🚫" : "❔"} {permissionLabel}
-        </span>
-      </div>
-      <div className="notification-row">
-        <span className="notification-label">Alerts</span>
-        <span className="notification-value">
-          {state === "checking"
-            ? "Checking…"
-            : state === "subscribed"
-              ? "✔ Subscribed to weather alerts"
-              : "Not subscribed"}
-        </span>
-      </div>
-      <div className="notification-actions">
-        {state === "subscribed" ? (
-          <button className="notification-btn unsubscribe" onClick={handleUnsubscribe} disabled={busy}>
-            Unsubscribe
-          </button>
-        ) : (
-          <button className="notification-btn subscribe" onClick={handleSubscribe} disabled={busy}>
-            {state === "checking" ? "Checking…" : "Subscribe"}
-          </button>
-        )}
-      </div>
-      <p className="notification-hint">
-        Receive important forecast changes and data-source availability alerts. No account needed.
-      </p>
+    <section className="notification-card" aria-labelledby="notification-title">
+      <header className="notification-header">
+        <div className="notification-heading">
+          <span className="notification-icon" aria-hidden="true">♧</span>
+          <div>
+            <h2 id="notification-title">Weather alerts</h2>
+            <p>Browser notifications for important forecast changes and source availability.</p>
+          </div>
+        </div>
+        <span className={`notification-state-pill is-${state}`}>{stateLabel}</span>
+      </header>
+
+      {!supported ? (
+        <div className="notification-notice" role="status">
+          Push notifications are not supported in this browser.
+        </div>
+      ) : (
+        <>
+          <div className="notification-details">
+            <div className="notification-detail">
+              <span>Browser permission</span>
+              <strong className={`notification-permission is-${permission}`}>{permissionLabel}</strong>
+            </div>
+            <div className="notification-detail">
+              <span>Subscription</span>
+              <strong>{state === "checking" ? "Checking this browser…" : state === "subscribed" ? "Receiving alerts on this browser" : "Not subscribed"}</strong>
+            </div>
+          </div>
+          <div className="notification-footer">
+            <p className="notification-hint">No account is required. You can disable alerts at any time.</p>
+            {state === "subscribed" ? (
+              <button className="notification-btn unsubscribe" type="button" onClick={handleUnsubscribe} disabled={busy}>
+                {busy ? "Disabling…" : "Disable alerts"}
+              </button>
+            ) : (
+              <button className="notification-btn subscribe" type="button" onClick={handleSubscribe} disabled={busy || state === "checking" || permission === "denied"}>
+                {busy ? "Enabling…" : state === "checking" ? "Checking…" : "Enable alerts"}
+              </button>
+            )}
+          </div>
+          {permission === "denied" && (
+            <p className="notification-blocked-hint">Notifications are blocked by the browser. Change the site permission in your browser settings to enable them.</p>
+          )}
+        </>
+      )}
     </section>
   );
 }
