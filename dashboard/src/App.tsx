@@ -481,7 +481,7 @@ export default function App() {
           <div className="forecast-detail">Today: {forecastSummary.minTemp.toFixed(0)}° / {forecastSummary.maxTemp.toFixed(0)}°</div>
           <div className="forecast-attribution">Forecast provided by Open-Meteo</div>
         </section>}
-        <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "1h"} />
+        <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "1h"} loading={aggregateLoading} />
         </section>
         <section className="table-section" aria-label="Table with data">
           <h2 className="major-section-title">Table with data</h2>
