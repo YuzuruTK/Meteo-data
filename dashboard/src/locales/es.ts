@@ -90,6 +90,8 @@ export const es = {
   "Min": "Mín.",
   "Max": "Máx.",
   "Comparison": "Comparación",
+  "Deviation from mean": "Desviación de la media",
+  "Deviation from the average of other selected stations from the same source": "Desviación respecto al promedio de las demás estaciones seleccionadas de la misma fuente",
   "Secondary indicators": "Indicadores secundarios",
   "Last": "Últimas",
   "hours": "horas",
