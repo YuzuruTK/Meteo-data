@@ -300,20 +300,6 @@ export default function App() {
     const age = Date.now() - Date.parse(summary.observed_at);
     return Number.isFinite(age) && age >= 0 && age <= 30 * 60_000;
   });
-  const forecastSummary = useMemo(() => {
-    const hourly = forecast?.hourly ?? [];
-    if (hourly.length === 0) return null;
-    const next6 = hourly.slice(0, 6);
-    const next24 = hourly.slice(0, 24);
-    const rainProb = Math.max(0, ...next6.map((hour) => hour.precipitationProbability));
-    const temperatures = next24.map((hour) => hour.temperature);
-    return {
-      currentTemp: hourly[0]!.temperature,
-      rainProb,
-      maxTemp: Math.max(...temperatures),
-      minTemp: Math.min(...temperatures),
-    };
-  }, [forecast]);
   const visibleStationIds = useMemo(() => {
     const ids = new Set((data?.rows ?? []).map((r) => r.station_id));
     return Array.from(ids);
@@ -516,13 +502,6 @@ export default function App() {
         </section>
         <section className="graphic-section" aria-label="Graphic Data">
           <h2 className="major-section-title">Graphic Data</h2>
-        {forecastSummary && <section className="chart-card forecast-card">
-          <span className="summary-label">📡 Forecast</span>
-          <div className="forecast-temp">{forecastSummary.currentTemp.toFixed(1)}°C</div>
-          <div className="forecast-detail">Rain next 6h: {forecastSummary.rainProb.toFixed(0)}%</div>
-          <div className="forecast-detail">Today: {forecastSummary.minTemp.toFixed(0)}° / {forecastSummary.maxTemp.toFixed(0)}°</div>
-          <div className="forecast-attribution">Forecast provided by Open-Meteo</div>
-        </section>}
         <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
         </section>
         <section className="table-section" aria-label="Table with data">
