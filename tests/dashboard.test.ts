@@ -85,8 +85,8 @@ class FakeD1 {
             const loc = self.locations.find((l) => l.id === o.location_id);
             const value = (key: string) => self.num(o[key]);
             return {
-              station_id:o.location_id, station_name:(loc?.name as string) ?? "",
-              hour:String(o.observed_at).slice(0,16).replace("T"," "), observation_count:1,
+              station_id:o.location_id, station_name:(loc?.name as string) ?? "", source_id:o.source_id,
+              hour:String(o.observed_at), observation_count:1,
               temperature_avg:value("temperature"),temperature_min:value("temperature"),temperature_max:value("temperature"),
               solar_radiation_avg:value("solar_radiation"),solar_radiation_min:value("solar_radiation"),solar_radiation_max:value("solar_radiation"),
               humidity_avg:value("humidity"),humidity_min:value("humidity"),humidity_max:value("humidity"),
