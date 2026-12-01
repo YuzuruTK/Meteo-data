@@ -118,7 +118,7 @@ export default function DataExport({ stations }: DataExportProps) {
         granularity: "5m",
       });
       const fields = FIELDS.filter((field) => fieldKeys.includes(String(field.key)));
-      const headers = ["Source", "Station", "Timestamp (UTC)", "Observation count", "Interpolated", ...fields.map((field) => field.label)];
+      const headers = ["Source", "Source ID", "Station", "Station ID", "Timestamp (UTC)", "Observation count", "Interpolated", ...fields.map((field) => field.label)];
       const lines = response.rows
         .slice()
         .sort((a, b) => a.hour.localeCompare(b.hour) || a.station_name.localeCompare(b.station_name))
