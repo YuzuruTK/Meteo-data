@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import EChart from "./EChart";
 import { buildWindRoseCounts, WIND_DIRECTIONS, WIND_SPEED_BANDS } from "./windRose";
 import type { AggregateRow, ForecastResponse, Station } from "./types";
-interface Props { rows: AggregateRow[]; stations: Station[]; forecast: ForecastResponse | null; granularity: "5m" | "1h"; }
+interface Props { rows: AggregateRow[]; stations: Station[]; forecast: ForecastResponse | null; granularity: "5m" | "1h"; loading: boolean; }
 const COLORS=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#dc2626"];
 function num(value:unknown):number|null{return typeof value==="number"&&Number.isFinite(value)?Math.round(value*100)/100:null;}
 function displayTime(value:string):string{
@@ -17,6 +17,7 @@ function forecastHour(value:string):string{
 function baseOption(times:string[],unit:string,series:Record<string,unknown>[]):Record<string,unknown>{
   return {
     animation:false,aria:{enabled:true},tooltip:{trigger:"axis",axisPointer:{type:"cross"}},
+    toolbox:{right:12,top:2,feature:{dataZoom:{yAxisIndex:"none"},restore:{}}},
     legend:{type:"scroll",top:4,left:8,right:8,textStyle:{fontSize:11}},
     grid:{left:58,right:22,top:48,bottom:76,containLabel:true},
     xAxis:{type:"category",boundaryGap:false,data:times,axisLabel:{hideOverlap:true,fontSize:10,formatter:(value:string)=>displayTime(value)}},
@@ -25,7 +26,7 @@ function baseOption(times:string[],unit:string,series:Record<string,unknown>[]):
     series,
   };
 }
-export default function WeatherCharts({rows,stations,forecast,granularity}:Props){
+export default function WeatherCharts({rows,stations,forecast,granularity,loading}:Props){
   const prepared=useMemo(()=>{
     const ordered=[...rows].sort((a,b)=>a.hour.localeCompare(b.hour));
     const latest=ordered.length?ordered[ordered.length-1]!.hour:"";
@@ -111,7 +112,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity}:Props
   ];
   const counts=buildWindRoseCounts(rows,stations.map(station=>station.id));
   const roseOption:Record<string,unknown>={
-    animation:false,tooltip:{trigger:"item"},legend:{type:"scroll",bottom:0,textStyle:{fontSize:11}},
+    animation:false,tooltip:{trigger:"item"},toolbox:{right:8,top:2,feature:{restore:{}}},legend:{type:"scroll",bottom:0,textStyle:{fontSize:11}},
     polar:{radius:["12%","78%"]},angleAxis:{type:"category",data:WIND_DIRECTIONS,startAngle:90,axisLabel:{fontSize:10}},
     radiusAxis:{min:0,axisLabel:{fontSize:9}},
     series:WIND_SPEED_BANDS.map((band,index)=>({name:band.name,type:"bar",coordinateSystem:"polar",stack:"wind-speed",emphasis:{focus:"series"},data:counts[index]})),
@@ -123,8 +124,8 @@ export default function WeatherCharts({rows,stations,forecast,granularity}:Props
       {empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={temperatureOption} label="Temperature time series" height={340}/>}
     </section>
     <section className="weather-chart-grid">
-      {chartOptions.map(chart=><article className="chart-card" key={chart.title}><h2>{chart.title}{chart.unit?` (${chart.unit})`:""}</h2>{empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={chart.option} label={chart.title}/>}</article>)}
-      <article className="chart-card"><h2>Wind rose</h2>{empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={roseOption} label="Wind rose by direction and speed" height={340}/>}</article>
+      {chartOptions.map(chart=><article className="chart-card" key={chart.title}><h2>{chart.title}{chart.unit?` (${chart.unit})`:""}</h2>{loading?<p className="chart-empty">Loading chart data…</p>:empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={chart.option} label={chart.title}/>}</article>)}
+      <article className="chart-card"><h2>Wind rose</h2>{loading?<p className="chart-empty">Loading chart data…</p>:empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={roseOption} label="Wind rose by direction and speed" height={340}/>}</article>
     </section>
   </div>;
 }
