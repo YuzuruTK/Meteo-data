@@ -28,6 +28,8 @@ export interface CurrentSummary {
 export interface AggregateRow {
   station_id: string;
   station_name: string;
+  source_id?: string;
+  is_interpolated?: boolean;
   hour: string;
   observation_count: number;
   temperature_avg: number | null;
