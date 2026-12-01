@@ -1,5 +1,5 @@
 import type { CurrentSummary, Station } from "./types";
-import { formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
+import { formatObservedAt, formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
 import { sourceLabel } from "./source";
 import { useI18n } from "./i18n";
 
@@ -22,20 +22,6 @@ const METRICS = [
   { key: "precipitation_total", label: "Precipitation", unit: "mm", decimals: 1 },
   { key: "uv_index", label: "UV index", unit: "", decimals: 1 },
 ] as const;
-
-function formatObservedAt(value: string, locale: "pt-BR" | "en" | "es"): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const intlLocale = locale === "pt-BR" ? "pt-BR" : locale === "es" ? "es-ES" : "en-US";
-  return date.toLocaleString(intlLocale, {
-    timeZone: "America/Sao_Paulo",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 function formatMetric(key: typeof METRICS[number]["key"], value: number, decimals: number, unit: string): string {
   if (key === "wind_direction") return formatWindDirection(value);
