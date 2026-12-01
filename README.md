@@ -58,7 +58,7 @@ The pipeline is fully generic — there is **no** provider-specific branching li
 - **Failure isolation** — a failed API/location does not abort the rest.
 - **Controlled concurrency** (default 3).
 - **Run tracking** (`collector_runs`) and **per-request logging** (`collector_requests`), with no secrets logged.
-- **Anonymous rain-alert push notifications** — browser Web Push when rain starts, no accounts, with stale-subscription cleanup (see [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md)).
+- **Anonymous weather push notifications** — browser Web Push for significant forecast conditions and source/station outages, with deduplication, recovery messages and stale-subscription cleanup (see [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md)).
 
 ## Project layout
 
