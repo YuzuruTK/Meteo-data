@@ -23,7 +23,9 @@ export interface ForecastHourly {
   dewPoint?: number;
   surfacePressure?: number;
   windSpeed?: number;
-  windDirection?: number;\n  windGust?: number;\n  uvIndex?: number;
+  windDirection?: number;
+  windGust?: number;
+  uvIndex?: number;
 }
 
 /** Top-level response from /api/forecast. */
