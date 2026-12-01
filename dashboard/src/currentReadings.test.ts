@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
+import { formatObservedAt, formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
 import type { CurrentSummary } from "./types";
 
 const makeSummary = (overrides: Partial<CurrentSummary> = {}): CurrentSummary => ({
@@ -29,6 +29,16 @@ describe("current readings helpers", () => {
     expect(getSharedObservedAt([makeSummary(), makeSummary({ location_id: "station-2" })])).toBe(timestamp);
     expect(getSharedObservedAt([makeSummary(), makeSummary({ observed_at: "2026-12-01T19:55:00.000Z" })])).toBeNull();
     expect(getSharedObservedAt([])).toBeNull();
+  });
+
+  it("formats observation timestamps in the selected locale and local time zone", () => {
+    const timestamp = "2026-12-01T20:00:00.000Z";
+    const portuguese = formatObservedAt(timestamp, "pt-BR");
+    const english = formatObservedAt(timestamp, "en");
+    const spanish = formatObservedAt(timestamp, "es");
+    expect(portuguese).not.toBe(english);
+    expect(english).not.toBe(spanish);
+    expect(portuguese).toContain("01/12/2026");
   });
 
   it("formats wind direction as a compass bearing", () => {
