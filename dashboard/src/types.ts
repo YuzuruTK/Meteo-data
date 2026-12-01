@@ -55,6 +55,46 @@ export interface AggregateRow {
   visibility_avg: number | null;
 }
 
+export interface DailyIndicatorRow {
+  station_id: string;
+  station_name: string;
+  source_id: string;
+  day: string;
+  observation_count: number;
+  available_hour_count: number;
+  solar_radiation_max: number | null;
+  uv_index_max: number | null;
+  solar_radiation_count: number;
+  uv_index_count: number;
+  solar_uv_count: number;
+  solar_uv_x_sum: number;
+  solar_uv_y_sum: number;
+  solar_uv_x2_sum: number;
+  solar_uv_y2_sum: number;
+  solar_uv_xy_sum: number;
+  solar_temperature_count: number;
+  solar_temperature_x_sum: number;
+  solar_temperature_y_sum: number;
+  solar_temperature_x2_sum: number;
+  solar_temperature_y2_sum: number;
+  solar_temperature_xy_sum: number;
+  solar_humidity_count: number;
+  solar_humidity_x_sum: number;
+  solar_humidity_y_sum: number;
+  solar_humidity_x2_sum: number;
+  solar_humidity_y2_sum: number;
+  solar_humidity_xy_sum: number;
+  solar_hourly_profile_json: string;
+  uv_hourly_profile_json: string;
+}
+
+export interface DailyIndicatorResponse {
+  rows: DailyIndicatorRow[];
+  generated_at: string;
+  range: { days: number; start_day: string; end_day: string };
+  cache_ttl_seconds: number;
+}
+
 export interface AggregateResponse {
   columns: string[];
   rows: AggregateRow[];
