@@ -76,7 +76,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
     return {
       name:station.name,type:kind==="bar"?"bar":"line",
       data:times.map(time=>{const row=byStation.get(station.id)?.get(time);const value=num(row?.[key]);return value===null?null:{value,interpolated:row?.is_interpolated===true};}),
-      smooth:kind!=="bar",showSymbol:false,connectNulls:false,
+      smooth:false,showSymbol:false,connectNulls:false,
       barMaxWidth:kind==="bar"?18:undefined,
       itemStyle:{color},lineStyle:{width:2,color},
       areaStyle:kind==="area"?{color,opacity:0.14}:undefined,
@@ -121,7 +121,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       series.push({
         name:station.name,type:"line",
         data:times.map(time=>{const row=byStation.get(station.id)?.get(time);const value=num(row?.temperature_avg);return value===null?null:{value,interpolated:row?.is_interpolated===true};}),
-        showSymbol:false,connectNulls:false,smooth:true,itemStyle:{color},lineStyle:{width:2,color},
+        showSymbol:false,connectNulls:false,smooth:false,itemStyle:{color},lineStyle:{width:2,color},
       });
     });
     const forecastValues=times.map(time=>num(forecastMap.get(time)?.temperature));
