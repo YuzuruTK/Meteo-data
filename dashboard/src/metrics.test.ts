@@ -92,6 +92,28 @@ describe("period statistics", () => {
     expect(periodMetricValue(stats, "a", "humidity")).toBeNull();
   });
 
+  it("marks sparse hourly coverage as limited even when each hour contains many raw observations", () => {
+    const stats = buildPeriodStatistics(
+      [makeRow({ station_id: "a", hour: "2026-01-01 10:00", observation_count: 12, temperature_avg: 20 })],
+      24,
+    );
+    const temperature = periodMetricValue(stats, "a", "temperature");
+    expect(temperature?.samples).toBe(1);
+    expect(temperature?.sufficient).toBe(false);
+  });
+
+  it("counts distinct hours rather than raw observations when calculating coverage", () => {
+    const rows = Array.from({ length: 12 }, (_, index) => makeRow({
+      station_id: "a",
+      hour: `2026-01-01 ${String(index).padStart(2, "0")}:00`,
+      observation_count: 12,
+      temperature_avg: 20 + index,
+    }));
+    const temperature = periodMetricValue(buildPeriodStatistics(rows, 24), "a", "temperature");
+    expect(temperature?.samples).toBe(12);
+    expect(temperature?.sufficient).toBe(true);
+  });
+
   it("marks a station with less than half of the expected hourly coverage as limited", () => {
     const stats = buildPeriodStatistics(
       [makeRow({ station_id: "a", hour: "2026-01-01 10:00", temperature_avg: 20 })],
