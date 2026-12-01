@@ -66,9 +66,9 @@ export default function DataExport({ stations }: DataExportProps) {
     () => stations.filter((station) => activeSourceIds.includes(station.source_id)),
     [stations, activeSourceIds],
   );
-  const selectedStationIds = stationIds.length > 0
-    ? stationIds.filter((id) => availableStations.some((station) => station.id === id))
-    : availableStations.map((station) => station.id);
+  const selectedStationIds = stationIds === null
+    ? availableStations.map((station) => station.id)
+    : stationIds.filter((id) => availableStations.some((station) => station.id === id));
 
   const toggleSource = (id: string) => {
     setSourceIds((current) => {
@@ -76,7 +76,7 @@ export default function DataExport({ stations }: DataExportProps) {
       if (selected.has(id)) selected.delete(id); else selected.add(id);
       return selected.size === sources.length ? null : Array.from(selected);
     });
-    setStationIds([]);
+    setStationIds(null);
   };
   const toggleStation = (id: string) => {
     setStationIds((current) => {
@@ -148,7 +148,6 @@ export default function DataExport({ stations }: DataExportProps) {
     }
   };
 
-  const allFieldsSelected = fieldKeys.length === FIELDS.length;
   return (
     <section className="data-export-section" aria-label="Data export">
       <div className="data-export-heading">
@@ -157,7 +156,7 @@ export default function DataExport({ stations }: DataExportProps) {
       </div>
       <div className="data-export-card">
         <div className="export-filter-block">
-          <div className="export-block-heading"><h3>Sources</h3><div><button type="button" onClick={() => { setSourceIds(null); setStationIds(null); }}>All</button><button type="button" onClick={() => { setSourceIds([]); setStationIds([]); }}>Reset</button></div></div>
+          <div className="export-block-heading"><h3>Sources</h3><div><button type="button" onClick={() => { setSourceIds(null); setStationIds(null); }}>All</button><button type="button" onClick={() => { setSourceIds([]); setStationIds([]); }}>None</button></div></div>
           <div className="export-chip-list">
             {sources.map((id) => <button type="button" key={id} className={activeSourceIds.includes(id) ? "export-chip selected" : "export-chip"} aria-pressed={activeSourceIds.includes(id)} onClick={() => toggleSource(id)}>{sourceLabel(id)}</button>)}
           </div>
