@@ -139,6 +139,12 @@ export default function App() {
   const [precipitationError, setPrecipitationError] = useState<string | null>(null);
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const activeStationIds = useMemo(() => stations
+    .filter((station) =>
+      (selectedStationIds === null || selectedStationIds.includes(station.id)) &&
+      (enabledSourceIds === null || enabledSourceIds.includes(station.source_id)),
+    )
+    .map((station) => station.id), [stations, selectedStationIds, enabledSourceIds]);
   useEffect(() => {
     let cancelled = false;
     fetchStations(24)
@@ -278,7 +284,6 @@ export default function App() {
   const selectedStations = useMemo(() => stations.filter((station) =>
     selectedStationIdSet.has(station.id) && enabledSourceIdSet.has(station.source_id),
   ), [stations, selectedStationIdSet, enabledSourceIdSet]);
-  const activeStationIds = useMemo(() => selectedStations.map((station) => station.id), [selectedStations]);
   const currentSummariesByStation = useMemo(() => {
     const map = new Map<string, CurrentSummary>();
     for (const summary of currentSummaries) map.set(summary.location_id, summary);
