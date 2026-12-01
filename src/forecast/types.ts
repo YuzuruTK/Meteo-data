@@ -56,6 +56,8 @@ export interface OpenMeteoResponse {
     surface_pressure?: string;
     wind_speed_10m?: string;
     wind_direction_10m?: string;
+    wind_gusts_10m?: string;
+    uv_index?: string;
   };
   hourly: {
     time: string[];
@@ -68,5 +70,7 @@ export interface OpenMeteoResponse {
     surface_pressure?: number[];
     wind_speed_10m?: number[];
     wind_direction_10m?: number[];
+    wind_gusts_10m?: number[];
+    uv_index?: number[];
   };
 }
