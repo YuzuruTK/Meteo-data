@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import EChart from "./EChart";
 import { translateValue, useI18n } from "./i18n";
 import { buildWindRoseCounts, WIND_DIRECTIONS, WIND_SPEED_BANDS } from "./windRose";
+import { sourceLabel } from "./source";
 import type { AggregateRow, ForecastResponse, Station } from "./types";
 interface Props { rows: AggregateRow[]; stations: Station[]; forecast: ForecastResponse | null; granularity: "5m" | "1h"; loading: boolean; }
 const COLORS=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#dc2626"];
@@ -19,7 +20,7 @@ function baseOption(times:string[],unit:string,series:Record<string,unknown>[]):
   return {
     animation:false,aria:{enabled:true},tooltip:{trigger:"axis",axisPointer:{type:"cross"}},
     toolbox:{right:12,top:2,feature:{dataZoom:{yAxisIndex:"none"},restore:{}}},
-    legend:{type:"scroll",top:4,left:8,right:8,textStyle:{fontSize:11}},
+    legend:{show:false},
     grid:{left:58,right:22,top:48,bottom:76,containLabel:true},
     xAxis:{type:"category",boundaryGap:false,data:times,axisLabel:{hideOverlap:true,fontSize:10,formatter:(value:string)=>displayTime(value)}},
     yAxis:{type:"value",name:unit,scale:true},
@@ -102,7 +103,7 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
       series.push({name:"Open-Meteo forecast",type:"line",data:forecastValues,showSymbol:false,connectNulls:false,lineStyle:{type:"dashed",width:2,color:"#64748b"}});
     }
     const option=baseOption(times,"°C",series);
-    option.legend={type:"scroll",top:4,left:8,right:8,data:[...stations.map(station=>station.name),...(forecastValues.some(value=>value!==null)?[forecastLabel]:[])],textStyle:{fontSize:11}};
+    option.legend={show:false};
     return option;
   },[stations,times,byStation,forecastMap,forecastLabel]);
   const chartOptions=[
@@ -128,6 +129,17 @@ export default function WeatherCharts({rows,stations,forecast,granularity,loadin
   };
   const empty=rows.length===0||stations.length===0;
   return <div className="weather-charts">
+    <section className="station-legend chart-card" aria-label="Stations and data sources">
+      <div className="station-legend-heading"><h2>Stations and sources</h2><span>Same color identifies the station across all charts</span></div>
+      <div className="station-legend-items">
+        {stations.map((station,index)=><div className="station-legend-item" key={station.id}>
+          <span className="station-legend-swatch" style={{backgroundColor:COLORS[index%COLORS.length]}} aria-hidden="true" />
+          <span className="station-legend-copy"><strong>{station.name}</strong><small>{sourceLabel(station.source_id)}</small></span>
+        </div>)}
+        {forecast && <div className="station-legend-item"><span className="station-legend-swatch forecast" aria-hidden="true" /><span className="station-legend-copy"><strong>{forecastLabel}</strong><small>Dashed line</small></span></div>}
+      </div>
+      <p className="station-legend-note"><span className="legend-line-solid" /> Station data <span className="legend-line-dashed" /> Forecast / wind gusts</p>
+    </section>
     <section className="chart-card chart-card-primary">
       <div className="chart-heading"><h2>Temperature (°C)</h2><span>{granularity==="5m"?"5-minute observations":"Hourly averages"}</span></div>
       {loading?<p className="chart-empty">Loading chart data…</p>:empty?<p className="chart-empty">No data available for this range.</p>:<EChart option={temperatureOption} label="Temperature time series" height={340}/>}
