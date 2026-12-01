@@ -24,7 +24,7 @@ string `"true"`, behavior is identical to before this patch.
 |---|---|---|
 | `DISABLE_ROLLUPS=true` | Skips all rollup maintenance — both the incremental per-observation bucket updates (`updateHourlyBucket` / `updateDailyRow`) and the hourly repair job (`rollupObservations`). Collection itself is **not** skipped. | ~51k rows / day (down from ~4.9M with the incremental design; but in emergency mode even this is too much) |
 | `DISABLE_ALERTS=true` | `maybeRunWeatherAlerts()` returns immediately: no latest-station read, no rain/forecast alert state reads/writes, no push evaluation. | ~tens of rows / 5 min (small, but nonzero and quota-safe) |
-| `READ_ONLY_EMERGENCY=true` | `/api/observations/aggregate` and `/api/stations` return HTTP 503 with `{ "maintenance": true, "message": "Temporarily disabled due to database quota exhaustion" }` **without touching D1**. | ~15,400 rows per dashboard request (~100 rows/s per viewer at 60 s polling) ≈ up to **~0.9M rows/hour** while the dashboard is open |
+| `READ_ONLY_EMERGENCY=true` | `/api/observations/aggregate` and `/api/stations` return HTTP 503 with `{ "maintenance": true, "message": "Temporarily disabled due to database quota exhaustion" }` **without touching D1**. | ~15,400 rows per dashboard request (~100 rows/s per viewer at 60 s polling) ≈ up to **~0.9M rows/hour** while the dashboard is open and visible (current readings refresh every 5 minutes; indicator aggregates every 15 minutes; hidden tabs pause polling) |
 
 Notes:
 
