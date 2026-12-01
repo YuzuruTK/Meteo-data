@@ -18,7 +18,7 @@ Migration `0008_hourly_wind_gust_min.sql` adds the missing `wind_gust_min` colum
 
 Migration `0009_backfill_rollups.sql` performs a one-time idempotent backfill of the historical hourly/daily rollup aggregates. Because migration 0008-era failures meant no rollups were ever persisted, the backfill recomputes the full raw history into `weather_observations_hourly` and `weather_observations_daily` via idempotent upserts (no schema change, no `ALTER TABLE`). It also applies the 180-day hourly retention clamp. See `docs/incremental-rollups.md` for context on the incremental rollup architecture.
 
-Migration `0012_operational_alert_state.sql` adds `operational_alert_state`, which stores source/station failure streaks and recovery state for operational push notifications. It is deliberately numbered after 0009 to preserve the migration sequence.
+Migration `0012_operational_alert_state.sql` adds `operational_alert_state`, which stores source/station failure streaks and recovery state for operational push notifications. It is numbered 0012 because the parallel push-delivery PR uses migrations 0010 and 0011; this avoids duplicate migration identifiers when both PRs are merged.
 
 ## Before you begin
 
