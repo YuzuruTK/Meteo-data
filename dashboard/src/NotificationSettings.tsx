@@ -46,7 +46,7 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
       setPermission(typeof Notification !== "undefined" ? Notification.permission : "unavailable");
       setState("subscribed");
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : String(err));
+      onError?.("Could not enable notifications. Check browser permissions and try again.");
       setState("not-subscribed");
     } finally {
       setBusy(false);
@@ -59,7 +59,7 @@ export default function NotificationSettings({ onError }: NotificationSettingsPr
       await unsubscribeFromPush();
       setState("not-subscribed");
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : String(err));
+      onError?.("Could not disable notifications. Please try again.");
     } finally {
       setBusy(false);
     }
