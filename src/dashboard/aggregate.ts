@@ -329,10 +329,11 @@ export async function getRecentObservations(db: D1Database, opts: AggregationOpt
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end<=start) return [];
   const bindings:string[]=[];
   const filter=stationWhere("o.location_id",resolved,bindings);
-  // Fetch boundary samples too: they may bracket an interpolation point inside the selected range.\n  bindings.push(new Date(start.getTime() - OPEN_METEO_MAX_INTERPOLATION_GAP_MS).toISOString(),new Date(end.getTime() + OPEN_METEO_MAX_INTERPOLATION_GAP_MS).toISOString());
+  // Fetch boundary samples too: they may bracket an interpolation point inside the selected range.
+  bindings.push(new Date(start.getTime() - OPEN_METEO_MAX_INTERPOLATION_GAP_MS).toISOString(),new Date(end.getTime() + OPEN_METEO_MAX_INTERPOLATION_GAP_MS).toISOString());
   const sql=`
-    SELECT o.location_id AS station_id, wl.name AS station_name,
-      strftime('%Y-%m-%d %H:%M',o.observed_at) AS hour, 1 AS observation_count,
+    SELECT o.location_id AS station_id, wl.name AS station_name, o.source_id AS source_id,
+      o.observed_at AS hour, 1 AS observation_count,
       o.temperature AS temperature_avg,o.temperature AS temperature_min,o.temperature AS temperature_max,
       o.solar_radiation AS solar_radiation_avg,o.solar_radiation AS solar_radiation_min,o.solar_radiation AS solar_radiation_max,
       o.humidity AS humidity_avg,o.humidity AS humidity_min,o.humidity AS humidity_max,
@@ -345,7 +346,8 @@ export async function getRecentObservations(db: D1Database, opts: AggregationOpt
     ORDER BY o.observed_at ASC,o.location_id ASC
   `;
   const stmt=db.prepare(sql);const result=bindings.length?stmt.bind(...bindings):stmt;
-  const raw = await result.all<HourlyAverageRow>().then(r=>r.results??[]);\n  return resampleObservationsToFiveMinutes(raw, start, end);
+  const raw = await result.all<HourlyAverageRow>().then(r=>r.results??[]);
+  return resampleObservationsToFiveMinutes(raw, start, end);
 }
 
 /**
