@@ -49,3 +49,18 @@ export function getCurrentInsights(summary: CurrentSummary): string[] {
 
   return insights;
 }
+
+/** Format observation timestamps using the currently selected UI language. */
+export function formatObservedAt(value: string, locale: "pt-BR" | "en" | "es"): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const intlLocale = locale === "pt-BR" ? "pt-BR" : locale === "es" ? "es-ES" : "en-US";
+  return date.toLocaleString(intlLocale, {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
