@@ -1,0 +1,51 @@
+import type { CurrentSummary } from "./types";
+
+export function getSharedObservedAt(summaries: CurrentSummary[]): string | null {
+  if (summaries.length === 0) return null;
+  const timestamp = summaries[0]!.observed_at;
+  return summaries.every((summary) => summary.observed_at === timestamp) ? timestamp : null;
+}
+
+export function formatWindDirection(degrees: number): string {
+  const directions = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  const normalized = ((degrees % 360) + 360) % 360;
+  const direction = directions[Math.round(normalized / 22.5) % directions.length]!;
+  return `${direction} · ${Math.round(normalized)}°`;
+}
+
+/** Small, descriptive cues derived only from the station's own latest record. */
+export function getCurrentInsights(summary: CurrentSummary): string[] {
+  const insights: string[] = [];
+
+  if (typeof summary.temperature === "number" && Number.isFinite(summary.temperature)) {
+    if (summary.temperature <= 12) insights.push("Low temperature");
+    else if (summary.temperature >= 30) insights.push("High temperature");
+    else insights.push("Mild temperature");
+  }
+
+  if (typeof summary.humidity === "number" && Number.isFinite(summary.humidity)) {
+    if (summary.humidity <= 30) insights.push("Dry air");
+    else if (summary.humidity >= 70) insights.push("High humidity");
+    else insights.push("Moderate humidity");
+  }
+
+  if (typeof summary.precipitation_rate === "number" && Number.isFinite(summary.precipitation_rate)) {
+    insights.push(summary.precipitation_rate > 0.1 ? "Precipitation detected" : "No precipitation detected");
+  }
+
+  if (typeof summary.wind_speed === "number" && Number.isFinite(summary.wind_speed)) {
+    if (summary.wind_speed >= 40) insights.push("Strong winds");
+    else if (summary.wind_speed >= 20) insights.push("Moderate winds");
+    else insights.push("Light winds");
+  }
+
+  if (typeof summary.uv_index === "number" && Number.isFinite(summary.uv_index)) {
+    if (summary.uv_index <= 2) insights.push("Low UV");
+    else if (summary.uv_index <= 5) insights.push("Moderate UV");
+    else if (summary.uv_index <= 7) insights.push("High UV");
+    else if (summary.uv_index <= 10) insights.push("Very high UV");
+    else insights.push("Extreme UV");
+  }
+
+  return insights;
+}
