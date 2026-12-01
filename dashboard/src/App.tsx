@@ -413,12 +413,13 @@ export default function App() {
         </section>
             )}
             {activeTab === "visualizations" && (
-              <section className="graphic-section" aria-label="Graphic Data">
-          <h2 className="major-section-title">Graphic Data</h2>
-        <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
-              </section>
-                    <DataExport stations={stations} />
-      </main>}
+              <>
+                <section className="graphic-section" aria-label="Visualizations">
+                  <h2 className="major-section-title">Visualizações</h2>
+                  <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
+                </section>
+                <DataExport stations={stations} />
+              </>
             )}
           </main>
         )}
