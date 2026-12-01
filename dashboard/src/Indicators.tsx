@@ -58,14 +58,35 @@ export default function Indicators({ stations, summaries }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchAggregates({ hours: WINDOW_HOURS, granularity: "1h", signal: controller.signal })
-      .then((result) => setRows(result.rows.filter((row) => !row.is_interpolated)))
-      .catch((reason) => {
-        if (!(reason instanceof DOMException && reason.name === "AbortError")) setError(String(reason));
-      })
-      .finally(() => setLoading(false));
-    return () => controller.abort();
+    let cancelled = false;
+    let inFlight = false;
+    const refresh = async () => {
+      if (cancelled || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      try {
+        const result = await fetchAggregates({ hours: WINDOW_HOURS, granularity: "1h" });
+        if (!cancelled) {
+          setRows(result.rows.filter((row) => !row.is_interpolated));
+          setError(null);
+        }
+      } catch (reason) {
+        if (!cancelled) setError(String(reason));
+      } finally {
+        inFlight = false;
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 15 * 60_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, []);
 
   const summaryByStation = useMemo(() => new Map(summaries.map((item) => [item.location_id, item])), [summaries]);
