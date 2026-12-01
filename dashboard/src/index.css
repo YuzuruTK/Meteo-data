@@ -464,7 +464,7 @@ td:last-child, th:last-child { text-align: right; }
 .indicator-table td:nth-child(4){text-align:right}
 .indicator-environment-intro{margin-top:18px;padding-top:18px;border-top:1px solid #dfe5eb}
 .indicator-analysis-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:12px}
-.indicator-profile-panel .echart-container{height:290px;min-height:250px}
+.indicator-profile-panel .echart{min-height:250px}
 .indicator-period-list{display:grid;gap:15px;margin:18px 0}
 .indicator-period{display:grid;grid-template-columns:76px minmax(50px,1fr) 94px;align-items:center;gap:9px;color:#52606d;font-size:.72rem}
 .indicator-period .indicator-progress{margin:0}
