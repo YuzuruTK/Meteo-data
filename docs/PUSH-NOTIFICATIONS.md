@@ -12,7 +12,7 @@ This project supports anonymous **Web Push** notifications so visitors can subsc
 
 ## New database tables (`migrations/0002_push_subscriptions.sql
 migrations/0006_forecast_alert_state.sql
-migrations/0010_operational_alert_state.sql`)
+migrations/0012_operational_alert_state.sql`)
 
 - `push_subscriptions` — `endpoint` (PK), `p256dh`, `auth`, `created_at`.
 - `weather_alert_state` — legacy rain-transition state retained for compatibility.
