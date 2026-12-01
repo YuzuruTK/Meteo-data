@@ -304,3 +304,20 @@ td:last-child, th:last-child { text-align: right; }
 .station-legend-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;color:#7b8794;font-size:.72rem}
 .legend-line-solid,.legend-line-dashed{display:inline-block;width:20px;height:0;border-top:3px solid #52606d;border-radius:2px}
 .legend-line-dashed{margin-left:8px;border-top-style:dashed}
+
+
+/* Independent source activation and expandable station selection. */
+.source-filter-heading,.station-filter-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px;color:#3e4c59;font-size:.86rem}
+.source-filter-heading span{color:#7b8794;font-size:.76rem;font-weight:400}
+.source-group{gap:0;padding:8px}
+.source-parent-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.source-parent{flex:1;min-width:0;border:0;border-radius:7px}
+.source-expand{flex:0 0 auto;min-height:32px;padding:5px 9px;border:1px solid #d9e0e7;border-radius:6px;background:#fff;color:#1769aa;font:inherit;font-size:.76rem;font-weight:600;cursor:pointer}
+.source-expand:hover{border-color:#1769aa;background:#f0f7fc}
+.source-stations{display:grid;gap:2px;padding:5px 0 2px 10px;border-top:1px solid #edf0f3}
+.source-child{min-height:34px;margin-left:4px;font-size:.82rem}
+.source-group.is-disabled{background:#f7f8fa}
+.source-group.is-disabled .source-parent span{color:#7b8794}
+.station-filter-actions{margin:14px 0 0;padding-top:12px;border-top:1px solid #e7ecf0}
+.station-filter-actions .source-actions{margin:0}
+@media(max-width:600px){.source-parent-row{align-items:flex-start}.source-expand{margin-top:5px}.station-filter-actions{align-items:flex-start;flex-direction:column}}
