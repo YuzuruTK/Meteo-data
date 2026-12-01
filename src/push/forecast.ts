@@ -8,7 +8,11 @@ export interface ForecastAlertConfig {
   consecutiveTemperatureChangeC: number;
   rainProbabilityPercent: number;
   rainStartShiftMinutes: number;
-  horizonHours: number;\n  highWindKmh: number;\n  highWindGustKmh: number;\n  highUvIndex: number;\n  heavyPrecipitationMm: number;
+  horizonHours: number;
+  highWindKmh: number;
+  highWindGustKmh: number;
+  highUvIndex: number;
+  heavyPrecipitationMm: number;
 }
 
 export const DEFAULT_FORECAST_ALERT_CONFIG: ForecastAlertConfig = {
@@ -17,7 +21,11 @@ export const DEFAULT_FORECAST_ALERT_CONFIG: ForecastAlertConfig = {
   consecutiveTemperatureChangeC: 5,
   rainProbabilityPercent: 60,
   rainStartShiftMinutes: 60,
-  horizonHours: 24,\n  highWindKmh: 50,\n  highWindGustKmh: 70,\n  highUvIndex: 8,\n  heavyPrecipitationMm: 10,
+  horizonHours: 24,
+  highWindKmh: 50,
+  highWindGustKmh: 70,
+  highUvIndex: 8,
+  heavyPrecipitationMm: 10,
 };
 
 export interface ForecastAlert {
@@ -65,7 +73,11 @@ export function getForecastAlertConfig(env: Record<string, unknown>): ForecastAl
       env.FORECAST_RAIN_START_SHIFT_MINUTES as string | undefined,
       defaults.rainStartShiftMinutes,
     ),
-    horizonHours: parsePositive(env.FORECAST_ALERT_HORIZON_HOURS as string | undefined, defaults.horizonHours),\n    highWindKmh: parsePositive(env.FORECAST_HIGH_WIND_KMH as string | undefined, defaults.highWindKmh),\n    highWindGustKmh: parsePositive(env.FORECAST_HIGH_WIND_GUST_KMH as string | undefined, defaults.highWindGustKmh),\n    highUvIndex: parsePositive(env.FORECAST_HIGH_UV_INDEX as string | undefined, defaults.highUvIndex),\n    heavyPrecipitationMm: parsePositive(env.FORECAST_HEAVY_PRECIPITATION_MM as string | undefined, defaults.heavyPrecipitationMm),
+    horizonHours: parsePositive(env.FORECAST_ALERT_HORIZON_HOURS as string | undefined, defaults.horizonHours),
+    highWindKmh: parsePositive(env.FORECAST_HIGH_WIND_KMH as string | undefined, defaults.highWindKmh),
+    highWindGustKmh: parsePositive(env.FORECAST_HIGH_WIND_GUST_KMH as string | undefined, defaults.highWindGustKmh),
+    highUvIndex: parsePositive(env.FORECAST_HIGH_UV_INDEX as string | undefined, defaults.highUvIndex),
+    heavyPrecipitationMm: parsePositive(env.FORECAST_HEAVY_PRECIPITATION_MM as string | undefined, defaults.heavyPrecipitationMm),
   };
 }
 
