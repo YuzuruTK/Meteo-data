@@ -82,13 +82,13 @@ export default function App() {
           setStations(stationResult.value);
           setError(null);
         } else {
-          setError(String(stationResult.reason));
+          setError("Could not load the station list. Please try again.");
         }
         if (summaryResult.status === "fulfilled") {
           setCurrentSummaries(summaryResult.value);
           setCurrentError(null);
         } else {
-          setCurrentError(String(summaryResult.reason));
+          setCurrentError("Could not load the latest readings. Please try again.");
         }
         setCurrentLoading(false);
       }
@@ -232,20 +232,20 @@ export default function App() {
         <div className="sidebar-brand"><span className="sidebar-brand-mark">M</span><span>Meteo Data</span></div>
         <nav className="sidebar-nav">
           <button type="button" className={activeTab === "indicators" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "indicators" ? "page" : undefined} onClick={() => setActiveTab("indicators")}>
-            <span className="sidebar-tab-icon">◫</span><span>Indicadores</span>
+            <span className="sidebar-tab-icon">◫</span><span>Indicators</span>
           </button>
           <button type="button" className={activeTab === "current" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "current" ? "page" : undefined} onClick={() => setActiveTab("current")}>
-            <span className="sidebar-tab-icon">◷</span><span>Dados Atuais</span>
+            <span className="sidebar-tab-icon">◷</span><span>Current readings</span>
           </button>
           <button type="button" className={activeTab === "visualizations" ? "sidebar-tab is-active" : "sidebar-tab"} aria-current={activeTab === "visualizations" ? "page" : undefined} onClick={() => setActiveTab("visualizations")}>
-            <span className="sidebar-tab-icon">▥</span><span>Visualizações</span>
+            <span className="sidebar-tab-icon">▥</span><span>Visualizations</span>
           </button>
         </nav>
         <div className="sidebar-footer">Weather monitoring</div>
       </aside>
       <div className="dashboard-main">
         <header className="header">
-          <div><h1>Meteo Data Dashboard</h1><p className="page-subtitle">{activeTab === "indicators" ? "Indicadores" : activeTab === "current" ? "Dados Atuais" : "Visualizações"}</p></div>
+          <div><h1>Meteo Data Dashboard</h1><p className="page-subtitle">{activeTab === "indicators" ? "Indicators" : activeTab === "current" ? "Current readings" : "Visualizations"}</p></div>
           {activeTab === "visualizations" && <div className="controls">
             <label>Time period<select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>{HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           </div>}
@@ -315,7 +315,7 @@ export default function App() {
             {activeTab === "visualizations" && (
               <>
                 <section className="graphic-section" aria-label="Visualizations">
-                  <h2 className="major-section-title">Visualizações</h2>
+                  <h2 className="major-section-title">Visualizations</h2>
                   <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
                 </section>
                 <DataExport stations={stations} />
