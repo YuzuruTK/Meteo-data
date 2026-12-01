@@ -88,7 +88,7 @@ export interface MetricValue {
   max: number | null;
   /** True when at least half of the selected hourly buckets contain data. */
   sufficient: boolean;
-  /** Number of hourly buckets contributing to the metric. */
+  /** Number of distinct hourly buckets with a valid value for this metric. */
   samples: number;
 }
 
@@ -134,9 +134,10 @@ function metricColumns(metric: MetricKey): { avg: keyof AggregateRow; min?: keyo
   }
 }
 
-function aggregateHourlyValues(rows: AggregateRow[], metric: MetricKey): MetricValue | null {
+function aggregateHourlyValues(rows: AggregateRow[], metric: MetricKey, expectedHours: number): MetricValue | null {
   const columns = metricColumns(metric);
   const values: number[] = [];
+  const validHours = new Set<string>();
   let observations = 0;
 
   for (const row of rows) {
@@ -146,6 +147,7 @@ function aggregateHourlyValues(rows: AggregateRow[], metric: MetricKey): MetricV
       ? row.observation_count
       : 1;
     for (let i = 0; i < count; i += 1) values.push(value);
+    validHours.add(row.hour);
     observations += count;
   }
 
@@ -161,14 +163,14 @@ function aggregateHourlyValues(rows: AggregateRow[], metric: MetricKey): MetricV
   // Weight by raw observation count so the period average uses the same
   // weighting semantics as the rollup tables that produced the hourly values.
   const value = values.reduce((sum, current) => sum + current, 0) / observations;
-  const coverage = values.length / Math.max(1, rows.length);
+  const hourlyCoverage = validHours.size / Math.max(1, expectedHours);
 
   return {
     value: round(value, 3),
     min: minValues.length > 0 ? round(Math.min(...minValues), 3) : null,
     max: maxValues.length > 0 ? round(Math.max(...maxValues), 3) : null,
-    sufficient: coverage >= MINIMUM_COVERAGE,
-    samples: values.length,
+    sufficient: hourlyCoverage >= MINIMUM_COVERAGE,
+    samples: validHours.size,
   };
 }
 
@@ -195,13 +197,8 @@ export function buildPeriodStatistics(
   for (const [stationId, stationRows] of rowsByStation) {
     const metrics = new Map<MetricKey, MetricValue>();
     for (const metric of Object.keys(METRIC_DEFINITIONS) as MetricKey[]) {
-      const summary = aggregateHourlyValues(stationRows, metric);
-      if (summary) {
-        metrics.set(metric, {
-          ...summary,
-          sufficient: summary.samples / denominator >= MINIMUM_COVERAGE,
-        });
-      }
+      const summary = aggregateHourlyValues(stationRows, metric, denominator);
+      if (summary) metrics.set(metric, summary);
     }
     byStation.set(stationId, metrics);
   }
