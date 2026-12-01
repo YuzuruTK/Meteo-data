@@ -205,6 +205,8 @@ export const es = {
   "Could not load the station list. Please try again.": "No se pudo cargar la lista de estaciones. Inténtalo de nuevo.",
   "Precipitation": "Precipitación",
   "Open-Meteo · model data": "Open-Meteo · datos del modelo",
+  "Could not load historical chart data. Please try again.": "No se pudieron cargar los datos históricos de los gráficos. Inténtalo de nuevo.",
+  "Could not load the forecast. Please try again.": "No se pudo cargar el pronóstico del tiempo. Inténtalo de nuevo.",
 } as const;
 
 /**
