@@ -285,19 +285,34 @@ export async function runForecastAlerts(
     errors: [],
   };
 
+  const pending: ForecastAlert[] = [];
   for (const alert of alerts) {
-    if (!(await shouldSend(db, alert, config))) continue;
+    if (await shouldSend(db, alert, config)) pending.push(alert);
+  }
+
+  if (pending.length > 0) {
+    const payload = pending.length === 1
+      ? { title: pending[0]!.title, body: pending[0]!.body }
+      : {
+          title: "⚠️ Significant weather forecast changes",
+          body: pending.map((alert) => alert.body).join(" "),
+        };
     const delivery = await sendPushNotifications(db, vapid, {
-      title: alert.title,
-      body: alert.body,
-      data: { alertType: alert.type, eventTime: alert.eventTime, url: "/" },
+      ...payload,
+      data: {
+        alertTypes: pending.map((alert) => alert.type),
+        eventTimes: pending.map((alert) => alert.eventTime),
+        url: "/",
+      },
     });
-    await recordAlert(db, alert);
-    result.alertsFired++;
+    for (const alert of pending) {
+      await recordAlert(db, alert);
+      console.log(`[forecast-alert] recorded type=${alert.type} event=${alert.eventKey}`);
+    }
+    result.alertsFired = pending.length;
     result.notificationsSent += delivery.sent;
     result.notificationsRemoved += delivery.removed;
     result.errors.push(...delivery.errors);
-    console.log(`[forecast-alert] sent type=${alert.type} event=${alert.eventKey}`);
   }
 
   if (alerts.length === 0) {
