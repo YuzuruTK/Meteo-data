@@ -89,8 +89,12 @@ async function maybeRunWeatherAlerts(
     console.log("[worker] VAPID keys not configured; skipping weather alerts");
     return;
   }
-  const operational = await runOperationalAlerts(env.DB, pushOptions, sources, run.requests);
-  console.log(`[worker] operational alerts: ${operational.alertsFired} fired, ${operational.notificationsSent} sent`);
+  try {
+    const operational = await runOperationalAlerts(env.DB, pushOptions, sources, run.requests);
+    console.log(`[worker] operational alerts: ${operational.alertsFired} fired, ${operational.notificationsSent} sent`);
+  } catch (error) {
+    console.error("[worker] operational alerts skipped", error);
+  }
   try {
     const forecast = await getForecast();
     const forecastResult = await runForecastAlerts(env.DB, pushOptions, forecast.hourly, getForecastAlertConfig(env));
