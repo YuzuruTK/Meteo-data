@@ -30,10 +30,16 @@ export async function fetchAggregates(opts: {
   hours?: number;
   station?: string;
   stations?: string[];
+  start?: string;
+  end?: string;
+  granularity?: "5m" | "1h";
   signal?: AbortSignal;
 }): Promise<AggregateResponse> {
   const params = new URLSearchParams();
   if (opts.hours) params.set("hours", String(opts.hours));
+  if (opts.start) params.set("start", opts.start);
+  if (opts.end) params.set("end", opts.end);
+  if (opts.granularity) params.set("granularity", opts.granularity);
   if (opts.stations) {
     for (const station of opts.stations) params.append("station", station);
   } else if (opts.station) {
@@ -56,10 +62,14 @@ export async function fetchPrecipitationSamples(opts: {
   hours?: number;
   station?: string;
   stations?: string[];
+  start?: string;
+  end?: string;
   signal?: AbortSignal;
 }): Promise<PrecipitationResponse> {
   const params = new URLSearchParams();
   if (opts.hours) params.set("hours", String(opts.hours));
+  if (opts.start) params.set("start", opts.start);
+  if (opts.end) params.set("end", opts.end);
   if (opts.stations) {
     for (const station of opts.stations) params.append("station", station);
   } else if (opts.station) {
