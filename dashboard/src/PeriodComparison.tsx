@@ -5,13 +5,11 @@ import {
   buildPeriodStatistics,
   compareToPeerAverage,
   deriveAccumulatedPrecipitation,
-  formatDifferenceMagnitude,
   formatMetricValue,
   formatNumber,
   groupPrecipitationSamples,
   isFiniteNumber,
   periodMetricValue,
-  type ComparisonSemantic,
   type MetricKey,
   type MetricValue,
   type PeerComparison,
@@ -21,15 +19,6 @@ import { sourceLabel } from "./source";
 
 const PRIMARY_METRICS: MetricKey[] = ["temperature", "solarRadiation"];
 const SECONDARY_METRICS: MetricKey[] = ["humidity", "uvIndex", "precipitation", "windSpeed"];
-
-const SEMANTIC_LABELS: Record<ComparisonSemantic, string> = {
-  warmer: "warmer than peer average",
-  cooler: "cooler than peer average",
-  above: "above peer average",
-  below: "below peer average",
-  equal: "approximately equal to peer average",
-  unavailable: "comparison unavailable",
-};
 
 interface PeriodComparisonProps {
   stations: Station[];
@@ -75,13 +64,20 @@ function selectedRange(rows: MetricStationRow[], metric: MetricKey, locale: stri
   return `${formatMetricValue(Math.min(...values), definition, locale)} – ${formatMetricValue(Math.max(...values), definition, locale)}`;
 }
 
-function comparisonMagnitude(row: MetricStationRow, metric: MetricKey, locale: string, t: Translate): string {
+function comparisonValue(row: MetricStationRow, metric: MetricKey, locale: string, t: Translate): string {
   const difference = row.comparison.difference;
   if (!difference) return "";
-  if (metric === "humidity") {
-    return `${formatNumber(Math.abs(difference.absolute), 0, locale)}${t(" pp")}`;
+  const value = difference.percentage ?? difference.absolute;
+  const sign = value > 0 ? "+" : "";
+  if (difference.percentage !== null) {
+    return `${sign}${formatNumber(value, 1, locale)}%`;
   }
-  return formatDifferenceMagnitude(difference, METRIC_DEFINITIONS[metric], locale);
+  if (metric === "humidity") {
+    return `${sign}${formatNumber(value, 0, locale)}${t(" pp")}`;
+  }
+  const definition = METRIC_DEFINITIONS[metric];
+  const unit = definition.unit ? ` ${definition.unit}` : "";
+  return `${sign}${formatNumber(value, definition.decimals, locale)}${unit}`;
 }
 
 function maxMagnitude(rows: MetricStationRow[]): number {
@@ -222,21 +218,13 @@ export default function PeriodComparison({
     if (!difference || row.value === null) {
       return <span className="comparison-unavailable">{comparisonUnavailableText(row, t)}</span>;
     }
-    const magnitude = comparisonMagnitude(row, metric, locale, t);
+    const displayValue = comparisonValue(row, metric, locale, t);
     const width = scale > 0
       ? Math.min(100, Math.max(8, (Math.abs(difference.percentage ?? difference.absolute) / scale) * 100))
       : 0;
-    const showAbsolute = difference.percentage !== null
-      && (metric === "solarRadiation" || metric === "precipitation")
-      && difference.absolute !== 0;
-    return <div className={`comparison-result ${difference.direction}`}>
+    return <div className={`comparison-result ${difference.direction}`} title={t("Deviation from the average of other selected stations from the same source")}>
       <div className="comparison-copy">
-        <strong>{magnitude} {t(SEMANTIC_LABELS[difference.semantic])}</strong>
-        {showAbsolute && (
-          <small>
-            {formatNumber(Math.abs(difference.absolute), METRIC_DEFINITIONS[metric].decimals, locale)} {METRIC_DEFINITIONS[metric].unit} {t("absolute difference")}
-          </small>
-        )}
+        <strong>{displayValue}</strong>
       </div>
       {difference.direction !== "neutral" && scale > 0 && (
         <div className="comparison-bar" aria-hidden="true">
@@ -294,7 +282,7 @@ export default function PeriodComparison({
                           <th>{t("Station")}</th>
                           <th>{t("Average")}</th>
                           <th>{t("Min / Max")}</th>
-                          {comparisonEnabled && <th>{t("Comparison")}</th>}
+                          {comparisonEnabled && <th>{t("Deviation from mean")}</th>}
                         </tr>
                       </thead>
                       <tbody>
