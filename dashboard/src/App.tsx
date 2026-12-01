@@ -44,7 +44,7 @@ function dateRangeToUtc(startDate: string, endDate: string): { start: string; en
 function formatObservedAt(observedAt: string): string {
   const date = new Date(observedAt);
   if (Number.isNaN(date.getTime())) return observedAt;
-  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 }
 
 interface Category { label: string; color: string; }
