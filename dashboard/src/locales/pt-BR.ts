@@ -208,6 +208,8 @@ export const ptBR = {
   "Could not load the station list. Please try again.": "Não foi possível carregar a lista de estações. Tente novamente.",
   "Precipitation": "Precipitação",
   "Open-Meteo · model data": "Open-Meteo · dados do modelo",
+  "Could not load historical chart data. Please try again.": "Não foi possível carregar os dados históricos dos gráficos. Tente novamente.",
+  "Could not load the forecast. Please try again.": "Não foi possível carregar a previsão do tempo. Tente novamente.",
 } as const;
 
 /**
