@@ -193,7 +193,7 @@ The dashboard currently consumes these Worker endpoints:
 | --- | --- |
 | `GET /api/stations` | Configured stations, latest observation timestamp and stale status. |
 | `GET /api/summary` | Current summaries and effective current values with the policy metadata used to select them. |
-| `GET /api/observations/aggregate` | Historical observations, with station filters, date range and granularity. The dashboard requests 5-minute data. |
+| `GET /api/observations/aggregate` | Historical observations, with station filters, date range and granularity. Visualizations request 5-minute data; Indicadores requests hourly aggregates. |
 | `GET /api/observations/precipitation` | Raw precipitation samples used for period accumulation/comparison. |
 | `GET /api/quality/comparisons` | Cross-source observation comparisons for data-quality analysis. |
 | `GET /api/forecast` | Open-Meteo forecast data, kept separate from observed data. |
@@ -211,7 +211,7 @@ The dashboard source is in `dashboard/src/`; the Worker-side aggregation, curren
 
 ### Current scope and next steps
 
-Implemented today: source/station selection, current readings, effective current values, historical visualizations, custom date ranges, 5-minute alignment, forecast display, CSV export and the three-section navigation.
+Implemented today: source/station selection, current readings, effective current values, operational health and 30-day availability indicators, solar/UV cadence and environmental correlations, historical visualizations, custom date ranges, 5-minute alignment, forecast display, CSV export and the three-section navigation.
 
 Future scope: deeper data-quality auditing (missing intervals, anomalous values and cross-source consistency). A UI for configuring sources may be considered later, but source configuration remains outside the current dashboard scope.
 ## Scripts
