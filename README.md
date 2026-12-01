@@ -126,7 +126,7 @@ Apply the D1 migrations before enabling the Worker changes. The new `0008_operat
 
 The dashboard is served from the Worker's root route (`/`) and is built with **React, TypeScript, Vite and Apache ECharts**. It is organized into three sections in the left navigation:
 
-- **Indicadores** — navigation area reserved for the data-quality audit. The audit itself is not implemented yet; this section currently displays an empty-state message. A possible interactive source-configuration interface is a future idea and is intentionally outside the current scope.
+- **Indicadores** — operational health and environmental metrics for configured sources and stations, including recent-data status, 30-day availability, solar radiation and UV peaks, time-of-day profiles, and exploratory temperature/humidity correlations. Calculations run in the browser using the existing hourly aggregate API.
 - **Dados Atuais** — current readings and source/station status.
 - **Visualizações** — historical charts, time-range controls and CSV export.
 
@@ -148,6 +148,32 @@ The dashboard is served from the Worker's root route (`/`) and is built with **R
 - Missing intervals remain gaps in the series instead of being connected across outages. Series use consistent colors across charts and their station identification.
 - Open-Meteo observations may be linearly interpolated onto the 5-minute axis only when bracketed by real observations no more than 20 minutes apart. There is no extrapolation; precipitation and wind gust values are not interpolated. Tooltips identify interpolated points.
 - The wind rose uses real observations only.
+
+
+### Indicadores: operational health and environmental metrics
+
+The **Indicadores** section derives its metrics in the browser from configured stations, current summaries and the existing `GET /api/observations/aggregate` endpoint. It requests hourly aggregates for the most recent 30 days (`granularity=1h`) and excludes interpolated rows from the analysis. No database migration or new backend table is required.
+
+**Source and station health**
+
+- Current state is based on the latest observed timestamp: **Online** up to 15 minutes old, **Delayed** from more than 15 through 60 minutes, and **Offline** when older than 60 minutes or absent.
+- Station availability is the percentage of the 720 hourly buckets in the 30-day window that contain at least one recorded observation: `available hours / 720 × 100`.
+- Source availability is the unweighted arithmetic mean of the availability percentages of its configured stations. Source state is Online when all its stations are Online, Delayed when at least one station is Online or Delayed but not all are Online, and Offline when none are Online or Delayed.
+- This is an hourly coverage indicator, not a measurement of exact minute-by-minute uptime. A bucket with one observation counts the same as a bucket with a complete set of observations. The first and last partial hours are included in the fixed 720-hour denominator.
+
+**Solar radiation, UV and daily cadence**
+
+- Solar radiation peak is the maximum available `solar_radiation_max` in the hourly aggregates (W/m²); UV peak is the maximum `uv_index_max`.
+- The hourly profile groups valid hourly averages by local hour in `America/Sao_Paulo`, then calculates the arithmetic mean for each hour of day. Interpolated rows are excluded.
+- The day-part profile groups the same observations into night (00:00–06:00), morning (06:00–12:00), afternoon (12:00–18:00) and evening (18:00–24:00), and reports the mean solar radiation for each group.
+- The displayed peak hour is the hour with the highest mean hourly solar radiation or UV, not necessarily the timestamp of the single maximum reading.
+
+**Temperature, humidity and relationships**
+
+- Pearson's correlation coefficient (`r`, range −1 to +1) is calculated over paired hourly averages for solar radiation × UV, solar radiation × temperature, and solar radiation × relative humidity. A pair is included only when both values are present; at least three pairs are required.
+- Correlation describes linear association only. It does not establish causation and can be affected by season, cloud cover, station placement, sample coverage and the selected 30-day window.
+
+All these values are exploratory summaries of observations, not forecasts or photovoltaic production estimates. The UI displays missing/insufficient values as unavailable rather than treating them as zero.
 
 ### CSV export
 
@@ -187,7 +213,7 @@ The dashboard source is in `dashboard/src/`; the Worker-side aggregation, curren
 
 Implemented today: source/station selection, current readings, effective current values, historical visualizations, custom date ranges, 5-minute alignment, forecast display, CSV export and the three-section navigation.
 
-Planned, not yet implemented: the **data-quality audit** in Indicadores. A UI for configuring sources may be considered later, but source configuration remains outside the current dashboard scope.
+Future scope: deeper data-quality auditing (missing intervals, anomalous values and cross-source consistency). A UI for configuring sources may be considered later, but source configuration remains outside the current dashboard scope.
 ## Scripts
 
 | Command | Description |
