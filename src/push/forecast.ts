@@ -8,7 +8,7 @@ export interface ForecastAlertConfig {
   consecutiveTemperatureChangeC: number;
   rainProbabilityPercent: number;
   rainStartShiftMinutes: number;
-  horizonHours: number;
+  horizonHours: number;\n  highWindKmh: number;\n  highWindGustKmh: number;\n  highUvIndex: number;\n  heavyPrecipitationMm: number;
 }
 
 export const DEFAULT_FORECAST_ALERT_CONFIG: ForecastAlertConfig = {
@@ -17,11 +17,11 @@ export const DEFAULT_FORECAST_ALERT_CONFIG: ForecastAlertConfig = {
   consecutiveTemperatureChangeC: 5,
   rainProbabilityPercent: 60,
   rainStartShiftMinutes: 60,
-  horizonHours: 24,
+  horizonHours: 24,\n  highWindKmh: 50,\n  highWindGustKmh: 70,\n  highUvIndex: 8,\n  heavyPrecipitationMm: 10,
 };
 
 export interface ForecastAlert {
-  type: "low-temperature" | "temperature-variation" | "rain-forecast";
+  type: "low-temperature" | "temperature-variation" | "rain-forecast" | "high-wind" | "high-wind-gust" | "high-uv" | "heavy-precipitation";
   eventKey: string;
   eventTime: string;
   fingerprint: string;
@@ -65,7 +65,7 @@ export function getForecastAlertConfig(env: Record<string, unknown>): ForecastAl
       env.FORECAST_RAIN_START_SHIFT_MINUTES as string | undefined,
       defaults.rainStartShiftMinutes,
     ),
-    horizonHours: parsePositive(env.FORECAST_ALERT_HORIZON_HOURS as string | undefined, defaults.horizonHours),
+    horizonHours: parsePositive(env.FORECAST_ALERT_HORIZON_HOURS as string | undefined, defaults.horizonHours),\n    highWindKmh: parsePositive(env.FORECAST_HIGH_WIND_KMH as string | undefined, defaults.highWindKmh),\n    highWindGustKmh: parsePositive(env.FORECAST_HIGH_WIND_GUST_KMH as string | undefined, defaults.highWindGustKmh),\n    highUvIndex: parsePositive(env.FORECAST_HIGH_UV_INDEX as string | undefined, defaults.highUvIndex),\n    heavyPrecipitationMm: parsePositive(env.FORECAST_HEAVY_PRECIPITATION_MM as string | undefined, defaults.heavyPrecipitationMm),
   };
 }
 
@@ -155,6 +155,50 @@ export function findTemperatureAlerts(
   return alerts;
 }
 
+/** Evaluate other impactful forecast metrics available from Open-Meteo. */
+export function findMetricAlerts(
+  hours: ForecastHourly[],
+  config: ForecastAlertConfig,
+  now = new Date(),
+): ForecastAlert[] {
+  const end = now.getTime() + config.horizonHours * 60 * 60 * 1000;
+  const future = hours.filter((item) => inFuture(item, now.getTime()) && eventHour(item.time) <= end);
+  if (!future.length) return [];
+  const alerts: ForecastAlert[] = [];
+  const addMaximum = (
+    type: ForecastAlert["type"],
+    value: (hour: ForecastHourly) => number | undefined,
+    threshold: number,
+    title: string,
+    describe: (value: number, hour: ForecastHourly) => string,
+  ) => {
+    const peak = future.reduce<{ hour: ForecastHourly; value: number } | null>((best, hour) => {
+      const current = value(hour);
+      if (current === undefined || !Number.isFinite(current)) return best;
+      return !best || current > best.value ? { hour, value: current } : best;
+    }, null);
+    if (!peak || peak.value < threshold) return;
+    alerts.push({
+      type,
+      eventKey: `${type}:${peak.hour.time.slice(0, 10)}`,
+      eventTime: peak.hour.time,
+      fingerprint: `${peak.hour.time}:${peak.value}`,
+      title,
+      body: describe(peak.value, peak.hour),
+    });
+  };
+
+  addMaximum("high-wind", (hour) => hour.windSpeed, config.highWindKmh,
+    "💨 Strong winds forecast", (value, hour) => `Wind may reach ${Math.round(value)} km/h around ${formatTime(hour.time)}.`);
+  addMaximum("high-wind-gust", (hour) => hour.windGust, config.highWindGustKmh,
+    "🌬️ Strong wind gusts forecast", (value, hour) => `Wind gusts may reach ${Math.round(value)} km/h around ${formatTime(hour.time)}.`);
+  addMaximum("high-uv", (hour) => hour.uvIndex, config.highUvIndex,
+    "☀️ Very high UV forecast", (value, hour) => `UV index may reach ${value.toFixed(1)} around ${formatTime(hour.time)}.`);
+  addMaximum("heavy-precipitation", (hour) => hour.precipitation, config.heavyPrecipitationMm,
+    "🌧️ Heavy precipitation forecast", (value, hour) => `${value.toFixed(1)} mm of precipitation may fall around ${formatTime(hour.time)}.`);
+  return alerts;
+}
+
 function formatTime(iso: string): string {
   return new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 }
@@ -169,7 +213,7 @@ export function evaluateForecastAlerts(
   config = DEFAULT_FORECAST_ALERT_CONFIG,
   now = new Date(),
 ): ForecastAlert[] {
-  const alerts = findTemperatureAlerts(hours, config, now);
+  const alerts = [...findTemperatureAlerts(hours, config, now), ...findMetricAlerts(hours, config, now)];
   const rain = findRainAlert(hours, config, now);
   if (rain) alerts.push(rain);
   return alerts;
