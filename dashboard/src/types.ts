@@ -7,6 +7,7 @@ export interface Station {
 /** Latest collected observation for a station, returned by /api/summary. */
 export interface CurrentSummary {
   location_id: string;
+  source_id: string;
   station_name: string;
   observed_at: string;
   temperature: number | null;
