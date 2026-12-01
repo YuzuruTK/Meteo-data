@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import WeatherCharts from "./WeatherCharts";
+import DataExport from "./DataExport";
 import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
 import PeriodComparison from "./PeriodComparison";
@@ -30,15 +31,6 @@ const SECONDARY_CHART_VARIABLES: VarDef[] = [
   { key: "precipitation_total_avg", label: "Precip. total", unit: "mm" },
 ];
 
-const SUMMARY_VARIABLES: VarDef[] = [
-  ...CHART_VARIABLES,
-  ...SECONDARY_CHART_VARIABLES,
-  { key: "pressure_avg", label: "Pressure", unit: "hPa" },
-  { key: "wind_gust_avg", label: "Wind gust", unit: "km/h" },
-  { key: "wind_direction_avg", label: "Wind direction", unit: "°" },
-];
-
- 
 const EFFECTIVE_METRICS = [
   { key: "temperature", label: "Temperature", decimals: 1 },
   { key: "solar_radiation", label: "Solar radiation", decimals: 0 },
@@ -76,13 +68,6 @@ function dateRangeToUtc(startDate: string, endDate: string): { start: string; en
   const end = new Date(`${endDate}T00:00:00-03:00`);
   end.setUTCDate(end.getUTCDate() + 1);
   return { start: start.toISOString(), end: end.toISOString() };
-}
-
-function formatHour(hour: string): string {
-  const normalized = hour.includes("T") ? hour : hour.replace(" ", "T");
-  const d = new Date(normalized.length === 16 ? `${normalized}:00Z` : normalized);
-  if (Number.isNaN(d.getTime())) return hour;
-  return d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function formatObservedAt(observedAt: string): string {
@@ -255,18 +240,6 @@ export default function App() {
     };
   }, []);
 
-  const stationNames = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const s of stations) map.set(s.id, s.name);
-    return map;
-  }, [stations]);
-  const stationLabels = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const station of stations) {
-      map.set(station.id, `${station.name} — ${sourceLabel(station.source_id)}`);
-    }
-    return map;
-  }, [stations]);
   const stationsBySource = useMemo(() => {
     const groups = new Map<string, Station[]>();
     for (const station of stations) {
@@ -300,10 +273,6 @@ export default function App() {
     const age = Date.now() - Date.parse(summary.observed_at);
     return Number.isFinite(age) && age >= 0 && age <= 30 * 60_000;
   });
-  const visibleStationIds = useMemo(() => {
-    const ids = new Set((data?.rows ?? []).map((r) => r.station_id));
-    return Array.from(ids);
-  }, [data]);
   const toggleCurrentStation = (stationId: string, checked: boolean) => {
     const selectedIds = new Set(selectedStationIds ?? stations.map((station) => station.id));
     if (checked) selectedIds.add(stationId);
@@ -461,41 +430,6 @@ export default function App() {
             precipitationLoading={precipitationLoading}
             precipitationError={precipitationError}
           />
-          {selectedStations.length > 0 && (
-            <div className="latest-observation-grid">
-              {selectedStations.map((station) => {
-                const summary = currentSummariesByStation.get(station.id);
-                return <article className="latest-station-card" key={station.id}>
-                  <header className="latest-station-header">
-                    <div>
-                      <h3>{station.name}</h3>
-                      <span className="latest-source">{sourceLabel(station.source_id)}</span>
-                    </div>
-                    {summary && <time className="current-observed" dateTime={summary.observed_at}>{formatObservedAt(summary.observed_at)}</time>}
-                  </header>
-                  <dl className="latest-metric-grid">
-                    {LATEST_METRICS.map((metric) => {
-                      const value = summary?.[metric.key as keyof CurrentSummary];
-                      const numericValue = typeof value === "number" ? value : null;
-                      const solar = metric.key === "solar_radiation" && numericValue !== null ? solarCategory(numericValue) : null;
-                      const uv = metric.key === "uv_index" && numericValue !== null ? uvInfo(numericValue) : null;
-                      const color = solar?.color ?? uv?.color ?? (metric.key === "temperature" && numericValue !== null ? tempColor(numericValue) : undefined);
-                      return <div className="latest-metric" key={metric.key}>
-                        <dt>{metric.label}</dt>
-                        <dd style={{ color }}>
-                          {numericValue === null ? "–" : <>
-                            {numericValue.toFixed(metric.decimals)}{metric.unit ? ` ${metric.unit}` : ""}
-                            {uv && <small> · {uv.label}</small>}
-                            {metric.key === "wind_direction" && <span className="latest-wind-arrow" style={{ transform: `rotate(${(numericValue % 360) + 180}deg)` }}>↑</span>}
-                          </>}
-                        </dd>
-                      </div>;
-                    })}
-                  </dl>
-                </article>;
-              })}
-            </div>
-          )}
           {currentError && <p className="current-error">{currentError}</p>}
           {currentLoading && <p className="empty-current">Loading…</p>}
           {!currentLoading && !currentError && currentSummaries.length === 0 && <p className="empty-current">No current readings available</p>}
@@ -504,10 +438,7 @@ export default function App() {
           <h2 className="major-section-title">Graphic Data</h2>
         <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
         </section>
-        <section className="table-section" aria-label="Table with data">
-          <h2 className="major-section-title">Table with data</h2>
-          <section className="chart-card secondary-data"><h2>{"5-minute aligned observations"}</h2><div className="table-wrap"><table><thead><tr><th>Station</th><th>Time</th>{SUMMARY_VARIABLES.map((v) => <th key={v.key}>{v.label}</th>)}</tr></thead><tbody>{data?.rows.slice().sort((a, b) => b.hour.localeCompare(a.hour)).slice(0, visibleStationIds.length * 2).map((row, i) => <tr key={i}><td>{stationLabels.get(row.station_id) ?? stationNames.get(row.station_id) ?? row.station_id}</td><td>{formatHour(row.hour)}</td>{SUMMARY_VARIABLES.map((v) => <td key={v.key}>{row[v.key as keyof AggregateResponse["rows"][number]] !== null ? Number(row[v.key as keyof AggregateResponse["rows"][number]]).toFixed(1) : "–"}</td>)}</tr>)}</tbody></table></div></section>
-        </section>
+        <DataExport stations={stations} />
       </main>}
     </div>
   );
