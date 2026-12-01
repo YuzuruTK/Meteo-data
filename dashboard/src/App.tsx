@@ -292,6 +292,14 @@ export default function App() {
     for (const summary of currentSummaries) map.set(summary.location_id, summary);
     return map;
   }, [currentSummaries]);
+  const openMeteoSummaries = useMemo(
+    () => currentSummaries.filter((summary) => summary.source_id === "open-meteo-current"),
+    [currentSummaries],
+  );
+  const openMeteoIsFresh = openMeteoSummaries.some((summary) => {
+    const age = Date.now() - Date.parse(summary.observed_at);
+    return Number.isFinite(age) && age >= 0 && age <= 30 * 60_000;
+  });
   const forecastSummary = useMemo(() => {
     const hourly = forecast?.hourly ?? [];
     if (hourly.length === 0) return null;
@@ -385,13 +393,13 @@ export default function App() {
               })}
               <article className="source-group source-group-compact source-monitor-card">
                 <div className="source-monitor-heading">
-                  <span className="source-status-dot is-info" />
+                  <span className={`source-status-dot ${openMeteoIsFresh ? "is-online" : "is-offline"}`} />
                   <strong>Open-Meteo</strong>
-                  <small>Current data · fallback</small>
+                  <small>{openMeteoIsFresh ? "Receiving data" : "No fresh data"}</small>
                 </div>
                 <div className="open-meteo-status">
                   {(() => {
-                    const openMeteoRows = currentSummaries.filter((summary) => summary.source_id === "open-meteo-current");
+                    const openMeteoRows = openMeteoSummaries;
                     if (openMeteoRows.length === 0) return <span>No recent observations received</span>;
                     return openMeteoRows.map((summary) => {
                       const available = EFFECTIVE_METRICS.filter((metric) => {
@@ -406,7 +414,7 @@ export default function App() {
                     });
                   })()}
                 </div>
-                <span className="source-selection-count">Used when Weather.com data is missing or invalid</span>
+                <span className="source-selection-count">Used as fallback when Weather.com data is missing or invalid · forecast shown separately</span>
               </article>
             </div>
           </section>
