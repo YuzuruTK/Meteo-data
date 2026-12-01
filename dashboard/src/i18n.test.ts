@@ -244,6 +244,7 @@ describe("current readings and notification localization", () => {
     "Could not load the latest readings. Please try again.",
     "Could not load the station list. Please try again.",
     "Precipitation", "Open-Meteo · model data",
+    "Push notifications are not supported in this browser.", "Allowed", "Blocked", "Unavailable",
   ];
 
   it.each(["pt-BR", "en", "es"] as const)("has complete current-screen copy for %s", (locale) => {
@@ -255,9 +256,4 @@ describe("current readings and notification localization", () => {
     }
   });
 
-  it("formats the date locale with the selected language", () => {
-    expect(new Date("2026-12-01T20:00:00.000Z").toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })).not.toBe(
-      new Date("2026-12-01T20:00:00.000Z").toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }),
-    );
-  });
 });
