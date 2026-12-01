@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getHourlyAverages, getRecentObservations, getStations } from "../src/dashboard/aggregate";
+import { getHourlyAverages, getRecentObservations, getStations, resampleObservationsToFiveMinutes } from "../src/dashboard/aggregate";
 import { handleApi } from "../src/dashboard/api";
 import type { D1Database } from "@cloudflare/workers-types";
 import type { HourlyAverageRow, StationRow } from "../src/dashboard/aggregate";
@@ -80,7 +80,7 @@ class FakeD1 {
         }
 
         // High-resolution chart query: one normalized row per raw observation.
-        if (sql.includes("strftime('%Y-%m-%d %H:%M'")) {
+        if (sql.includes("FROM weather_observations o JOIN weather_locations")) {
           const results: Row[] = self.observations.map((o) => {
             const loc = self.locations.find((l) => l.id === o.location_id);
             const value = (key: string) => self.num(o[key]);
@@ -212,13 +212,51 @@ describe("dashboard aggregation (rollup read path)", () => {
       wind_speed: 8,
       wind_direction: 359,
     });
-    const rows = await getRecentObservations(db as unknown as D1Database, { hours: 24 });
+    const rows = await getRecentObservations(db as unknown as D1Database, { start: "2025-01-01T10:00:00.000Z", end: "2025-01-01T10:10:00.000Z" });
     expect(rows).toHaveLength(1);
     expect(rows[0]?.hour).toBe("2025-01-01 10:05");
     expect(rows[0]?.temperature_avg).toBe(21.5);
     expect(rows[0]?.observation_count).toBe(1);
   });
 
+  it("interpolates Open-Meteo only between real samples on the five-minute grid", () => {
+    const sample = (hour: string, temperature: number, precipitation: number): HourlyAverageRow => ({
+      station_id: "open-meteo-1", station_name: "Open-Meteo", source_id: "open-meteo-current",
+      hour: "2025-01-01T" + hour + ":00.000Z", observation_count: 1,
+      temperature_avg: temperature, temperature_min: temperature, temperature_max: temperature,
+      solar_radiation_avg: 100, solar_radiation_min: 100, solar_radiation_max: 100,
+      humidity_avg: 50, humidity_min: 50, humidity_max: 50, pressure_avg: 1000,
+      wind_speed_avg: 10, wind_direction_avg: 359, wind_gust_avg: 20,
+      precipitation_rate_avg: precipitation, precipitation_total_avg: precipitation,
+      uv_index_avg: 2, uv_index_max: 2, cloud_cover_avg: 30, visibility_avg: 10000,
+    });
+    const rows = resampleObservationsToFiveMinutes(
+      [sample("10:00", 20, 0), sample("10:15", 23, 3)],
+      new Date("2025-01-01T10:00:00.000Z"),
+      new Date("2025-01-01T10:20:00.000Z"),
+    );
+    expect(rows.map((row) => row.hour)).toEqual(["2025-01-01 10:00", "2025-01-01 10:05", "2025-01-01 10:10", "2025-01-01 10:15"]);
+    expect(rows.map((row) => row.temperature_avg)).toEqual([20, 21, 22, 23]);
+    expect(rows[1]?.is_interpolated).toBe(true);
+    expect(rows[1]?.observation_count).toBe(0);
+    expect(rows[1]?.precipitation_rate_avg).toBeNull();
+    expect(rows[1]?.wind_gust_avg).toBeNull();
+    expect(rows[1]?.wind_direction_avg).toBeCloseTo(359);
+    expect(rows.some((row) => row.hour === "2025-01-01 10:20")).toBe(false);
+  });
+
+  it("does not interpolate across a gap longer than twenty minutes", () => {
+    const sample = (hour: string, temperature: number): HourlyAverageRow => ({
+      station_id: "open-meteo-1", station_name: "Open-Meteo", source_id: "open-meteo-current",
+      hour: "2025-01-01T" + hour + ":00.000Z", observation_count: 1, temperature_avg: temperature,
+    } as HourlyAverageRow);
+    const rows = resampleObservationsToFiveMinutes(
+      [sample("10:00", 20), sample("10:25", 25)],
+      new Date("2025-01-01T10:00:00.000Z"),
+      new Date("2025-01-01T10:30:00.000Z"),
+    );
+    expect(rows.map((row) => row.hour)).toEqual(["2025-01-01 10:00", "2025-01-01 10:25"]);
+  });
   it("filters to a single station when requested", async () => {
     const db = new FakeD1();
     db.locations.push(
