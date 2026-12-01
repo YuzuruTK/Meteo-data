@@ -120,7 +120,7 @@ The Worker evaluates alerts after every five-minute collection cycle:
 
 Forecast thresholds are configurable through the `FORECAST_*` variables in `wrangler.jsonc`. The default forecast horizon is 24 hours. Operational alerts require three consecutive five-minute cycles (approximately 15 minutes).
 
-Apply the D1 migrations before enabling the Worker changes. The new `0008_operational_alert_state.sql` migration stores operational alert transitions. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and optionally `VAPID_SUBJECT` as Worker secrets; see [docs/SECRETS.md](docs/SECRETS.md) and [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md).
+Apply the D1 migrations before enabling the Worker changes. Migration `0012_operational_alert_state.sql` stores operational alert transitions; migration `0013_dashboard_indicator_analytics.sql` adds the expanded latest-state fields, compact indicator statistics and cache. Apply migration 0013 before deploying the Worker code that uses those fields. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and optionally `VAPID_SUBJECT` as Worker secrets; see [docs/SECRETS.md](docs/SECRETS.md) and [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md).
 
 ## Dashboard
 
@@ -167,11 +167,11 @@ The **Indicadores** section consumes `GET /api/indicators`, backed by `weather_o
 - Current state is based on the latest observed timestamp: **Online** up to 15 minutes old, **Delayed** from more than 15 through 60 minutes, and **Offline** when older than 60 minutes or absent.
 - Station availability is the percentage of the 720 hourly buckets in the last 30 completed UTC days that contain at least one recorded observation. The daily rollup stores the count of populated hourly buckets, so the indicator sums 30 daily counts: `available hours / 720 × 100`.
 - Source availability is the unweighted arithmetic mean of the availability percentages of its configured stations. Source state is Online when all its stations are Online, Delayed when at least one station is Online or Delayed but not all are Online, and Offline when none are Online or Delayed.
-- This is an hourly coverage indicator, not a measurement of exact minute-by-minute uptime. A bucket with one observation counts the same as a bucket with a complete set of observations. The first and last partial hours are included in the fixed 720-hour denominator.
+- This is an hourly coverage indicator, not a measurement of exact minute-by-minute uptime. A bucket with one observation counts the same as a bucket with a complete set of observations. The calculation uses 30 completed UTC calendar days, avoiding partial-day denominator ambiguity.
 
 **Solar radiation, UV and daily cadence**
 
-- Solar radiation peak is the maximum available `solar_radiation_max` in the hourly aggregates (W/m²); UV peak is the maximum `uv_index_max`.
+- Solar radiation peak is the maximum available `solar_radiation_max` in the daily aggregates (W/m²); UV peak is the maximum `uv_index_max`.
 - Daily rollups store solar and UV sums/counts grouped by local hour in `America/Sao_Paulo`. The endpoint combines those compact profiles across stations and days and calculates sample-weighted hourly means.
 - The day-part profile groups the same observations into night (00:00–06:00), morning (06:00–12:00), afternoon (12:00–18:00) and evening (18:00–24:00), and reports the mean solar radiation for each group.
 - The displayed peak hour is the hour with the highest mean hourly solar radiation or UV, not necessarily the timestamp of the single maximum reading.
