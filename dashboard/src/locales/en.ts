@@ -94,6 +94,8 @@ export const en = {
   "Min": "Min",
   "Max": "Max",
   "Comparison": "Comparison",
+  "Deviation from mean": "Deviation from mean",
+  "Deviation from the average of other selected stations from the same source": "Deviation from the average of other selected stations from the same source",
   "Secondary indicators": "Secondary indicators",
   "Last": "Last",
   "hours": "hours",
