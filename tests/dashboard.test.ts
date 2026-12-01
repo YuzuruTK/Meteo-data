@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getHourlyAverages, getStations } from "../src/dashboard/aggregate";
+import { getHourlyAverages, getRecentObservations, getStations } from "../src/dashboard/aggregate";
 import { handleApi } from "../src/dashboard/api";
 import type { D1Database } from "@cloudflare/workers-types";
 import type { HourlyAverageRow, StationRow } from "../src/dashboard/aggregate";
@@ -77,6 +77,26 @@ class FakeD1 {
             });
           rows.sort((a, b) => (a.hour as string).localeCompare(b.hour as string));
           return { results: rows };
+        }
+
+        // High-resolution chart query: one normalized row per raw observation.
+        if (sql.includes("strftime('%Y-%m-%d %H:%M'")) {
+          const results: Row[] = self.observations.map((o) => {
+            const loc = self.locations.find((l) => l.id === o.location_id);
+            const value = (key: string) => self.num(o[key]);
+            return {
+              station_id:o.location_id, station_name:(loc?.name as string) ?? "",
+              hour:String(o.observed_at).slice(0,16).replace("T"," "), observation_count:1,
+              temperature_avg:value("temperature"),temperature_min:value("temperature"),temperature_max:value("temperature"),
+              solar_radiation_avg:value("solar_radiation"),solar_radiation_min:value("solar_radiation"),solar_radiation_max:value("solar_radiation"),
+              humidity_avg:value("humidity"),humidity_min:value("humidity"),humidity_max:value("humidity"),
+              pressure_avg:value("pressure"),wind_speed_avg:value("wind_speed"),wind_direction_avg:value("wind_direction"),
+              wind_gust_avg:value("wind_gust"),precipitation_rate_avg:value("precipitation_rate"),
+              precipitation_total_avg:value("precipitation_total"),uv_index_avg:value("uv_index"),uv_index_max:value("uv_index"),
+              cloud_cover_avg:value("cloud_cover"),visibility_avg:value("visibility"),
+            };
+          });
+          return { results };
         }
 
         // Cumulative precipitation samples: return the raw rows the route
@@ -178,6 +198,25 @@ describe("dashboard aggregation (rollup read path)", () => {
     // precipitation_total_avg derived as sum / count.
     expect(rows[0]?.precipitation_total_avg).toBe(1);
     expect(rows[1]?.temperature_avg).toBe(24);
+  });
+
+  it("returns normalized five-minute observations for short chart windows", async () => {
+    const db = new FakeD1();
+    db.locations.push({ id: "loc-1", source_id: "src", name: "Ijuí A" });
+    db.observations.push({
+      location_id: "loc-1",
+      source_id: "src",
+      observed_at: "2025-01-01T10:05:00.000Z",
+      temperature: 21.5,
+      humidity: 62,
+      wind_speed: 8,
+      wind_direction: 359,
+    });
+    const rows = await getRecentObservations(db as unknown as D1Database, { hours: 24 });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.hour).toBe("2025-01-01 10:05");
+    expect(rows[0]?.temperature_avg).toBe(21.5);
+    expect(rows[0]?.observation_count).toBe(1);
   });
 
   it("filters to a single station when requested", async () => {
