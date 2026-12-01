@@ -80,14 +80,14 @@ src/
     types.ts                         Env bindings
     locations.ts                     weather_locations persistence
     observations.ts                  weather_observations persistence
-    latest.ts                        latest_weather_observations persistence (rain alerts)
+    latest.ts                        latest_weather_observations persistence
     runs.ts                          collector_runs / collector_requests persistence
   push/
     api.ts                           subscribe/unsubscribe/public-key handlers
     subscriptions.ts                 push_subscriptions persistence
     send.ts                          web-push delivery + 404/410 cleanup
-    rain.ts                          dry->wet rain detection + messages
-    alerts.ts                        rain-alert orchestration
+    rain.ts                          legacy rain-transition detection
+    alerts.ts                        VAPID configuration helper
     vapid.ts                         key helpers
 tests/                               vitest test suite (41 tests)
 docs/                                how-to guides
@@ -102,7 +102,7 @@ See:
 - [docs/RUNNING-LOCALLY.md](docs/RUNNING-LOCALLY.md) — run the Worker locally.
 - [docs/ADDING-AN-API.md](docs/ADDING-AN-API.md) — add a new weather source.
 - [docs/ADDING-A-LOCATION.md](docs/ADDING-A-LOCATION.md) — add a location to an existing source.
-- [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md) — enable anonymous rain-alert push notifications.
+- [docs/PUSH-NOTIFICATIONS.md](docs/PUSH-NOTIFICATIONS.md) — configure anonymous weather push notifications.
 
 ## Weather notifications and alerts
 
