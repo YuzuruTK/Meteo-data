@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import WeatherCharts from "./WeatherCharts";
 import DataExport from "./DataExport";
+import NotificationSettings from "./NotificationSettings";
 import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
 import { sourceLabel } from "./source";
@@ -410,6 +411,7 @@ export default function App() {
           {currentError && <p className="current-error">{currentError}</p>}
           {currentLoading && <p className="empty-current">Loading…</p>}
           {!currentLoading && !currentError && currentSummaries.length === 0 && <p className="empty-current">No current readings available</p>}
+          <NotificationSettings onError={setError} />
         </section>
             )}
             {activeTab === "visualizations" && (
