@@ -126,9 +126,17 @@ Apply the D1 migrations before enabling the Worker changes. The new `0008_operat
 
 The dashboard is served from the Worker's root route (`/`) and is built with **React, TypeScript, Vite and Apache ECharts**. It is organized into three sections in the left navigation:
 
-- **Indicadores** — operational health and environmental metrics for configured sources and stations, including recent-data status, 30-day availability, solar radiation and UV peaks, time-of-day profiles, and exploratory temperature/humidity correlations. Calculations run in the browser using the existing hourly aggregate API.
+- **Indicadores** — operational health and environmental metrics for configured sources and stations, including recent-data status, 30-day availability, solar radiation and UV peaks, time-of-day profiles, and exploratory temperature/humidity correlations. The Worker serves compact daily aggregates through a dedicated cached endpoint.
 - **Dados Atuais** — current readings and source/station status.
 - **Visualizações** — historical charts, time-range controls and CSV export.
+
+### Read models and indicator performance
+
+- `latest_weather_observations` is the single current-state read model. It stores every dashboard weather field in one row per station and serves current readings, station freshness and effective values. The collector maintains it with an out-of-order timestamp guard.
+- `weather_observations_hourly` is the bounded 180-day rollup. It stores hourly averages/extremes and pairwise sums, squared sums and cross-products required to reproduce Pearson coefficients.
+- `weather_observations_daily` is the permanent historical rollup. It stores daily metrics, populated-hour counts, summed Pearson sufficient statistics and compact solar/UV profiles by local hour.
+- `dashboard_metrics_cache` stores the serialized `/api/indicators` response with a 15-minute TTL. Its cache key includes the metric version and date window.
+- A weekly table is intentionally not included: the 30-day indicators query reads at most 30 rows per configured station. Add a weekly layer only if measurements show that the daily query is still costly.
 
 ### Dados Atuais
 
@@ -152,25 +160,25 @@ The dashboard is served from the Worker's root route (`/`) and is built with **R
 
 ### Indicadores: operational health and environmental metrics
 
-The **Indicadores** section derives its metrics in the browser from configured stations, current summaries and the existing `GET /api/observations/aggregate` endpoint. It requests hourly aggregates for the most recent 30 days (`granularity=1h`) and excludes interpolated rows from the analysis. No database migration or new backend table is required.
+The **Indicadores** section consumes `GET /api/indicators`, backed by `weather_observations_daily`. The endpoint reads 30 completed UTC days (at most 30 rows per configured station) and caches its serialized response in `dashboard_metrics_cache` for 15 minutes. The browser no longer downloads historical hourly observations to calculate indicators.
 
 **Source and station health**
 
 - Current state is based on the latest observed timestamp: **Online** up to 15 minutes old, **Delayed** from more than 15 through 60 minutes, and **Offline** when older than 60 minutes or absent.
-- Station availability is the percentage of the 720 hourly buckets in the 30-day window that contain at least one recorded observation: `available hours / 720 × 100`.
+- Station availability is the percentage of the 720 hourly buckets in the last 30 completed UTC days that contain at least one recorded observation. The daily rollup stores the count of populated hourly buckets, so the indicator sums 30 daily counts: `available hours / 720 × 100`.
 - Source availability is the unweighted arithmetic mean of the availability percentages of its configured stations. Source state is Online when all its stations are Online, Delayed when at least one station is Online or Delayed but not all are Online, and Offline when none are Online or Delayed.
 - This is an hourly coverage indicator, not a measurement of exact minute-by-minute uptime. A bucket with one observation counts the same as a bucket with a complete set of observations. The first and last partial hours are included in the fixed 720-hour denominator.
 
 **Solar radiation, UV and daily cadence**
 
 - Solar radiation peak is the maximum available `solar_radiation_max` in the hourly aggregates (W/m²); UV peak is the maximum `uv_index_max`.
-- The hourly profile groups valid hourly averages by local hour in `America/Sao_Paulo`, then calculates the arithmetic mean for each hour of day. Interpolated rows are excluded.
+- Daily rollups store solar and UV sums/counts grouped by local hour in `America/Sao_Paulo`. The endpoint combines those compact profiles across stations and days and calculates sample-weighted hourly means.
 - The day-part profile groups the same observations into night (00:00–06:00), morning (06:00–12:00), afternoon (12:00–18:00) and evening (18:00–24:00), and reports the mean solar radiation for each group.
 - The displayed peak hour is the hour with the highest mean hourly solar radiation or UV, not necessarily the timestamp of the single maximum reading.
 
 **Temperature, humidity and relationships**
 
-- Pearson's correlation coefficient (`r`, range −1 to +1) is calculated over paired hourly averages for solar radiation × UV, solar radiation × temperature, and solar radiation × relative humidity. A pair is included only when both values are present; at least three pairs are required.
+- Pearson's correlation coefficient (`r`, range −1 to +1) uses pairwise sufficient statistics (count, sums, squared sums and product sum) maintained in hourly rollups and recombined into daily rows. It therefore represents the original paired observations, rather than a Pearson calculation over daily means. A pair is included only when both values are present; at least three pairs are required.
 - Correlation describes linear association only. It does not establish causation and can be affected by season, cloud cover, station placement, sample coverage and the selected 30-day window.
 
 All these values are exploratory summaries of observations, not forecasts or photovoltaic production estimates. The UI displays missing/insufficient values as unavailable rather than treating them as zero.
@@ -193,12 +201,13 @@ The dashboard currently consumes these Worker endpoints:
 | --- | --- |
 | `GET /api/stations` | Configured stations, latest observation timestamp and stale status. |
 | `GET /api/summary` | Current summaries and effective current values with the policy metadata used to select them. |
-| `GET /api/observations/aggregate` | Historical observations, with station filters, date range and granularity. Visualizations request 5-minute data; Indicadores requests hourly aggregates. |
+| `GET /api/observations/aggregate` | Historical observations, with station filters, date range and granularity. Used by Visualizações; Indicadores use the dedicated daily endpoint. |
+| `GET /api/indicators` | Cached 30-day daily rollups, Pearson sufficient statistics and solar/UV profiles by local hour. |
 | `GET /api/observations/precipitation` | Raw precipitation samples used for period accumulation/comparison. |
 | `GET /api/quality/comparisons` | Cross-source observation comparisons for data-quality analysis. |
 | `GET /api/forecast` | Open-Meteo forecast data, kept separate from observed data. |
 
-Date-range queries are limited to 30 days. Current station status and readings refresh every 5 minutes while the dashboard tab is visible, and refresh immediately when the user returns to it. The Indicators section refreshes hourly aggregates every 15 minutes while visible. Historical visualization queries still load on entry and when relevant filters change; they are not continuously polled.
+Date-range queries are limited to 30 days. Current station status and readings refresh every 5 minutes while the dashboard tab is visible, and refresh immediately when the user returns to it. The Indicators section refreshes its daily payload every 15 minutes while visible; the Worker caches the same response for 15 minutes. Historical visualization queries still load on entry and when relevant filters change; they are not continuously polled.
 
 ### Dashboard development
 
@@ -213,7 +222,7 @@ The dashboard source is in `dashboard/src/`; the Worker-side aggregation, curren
 
 Implemented today: source/station selection, current readings, effective current values, operational health and 30-day availability indicators, solar/UV cadence and environmental correlations, historical visualizations, custom date ranges, 5-minute alignment, forecast display, CSV export and the three-section navigation.
 
-Future scope: deeper data-quality auditing (missing intervals, anomalous values and cross-source consistency). A UI for configuring sources may be considered later, but source configuration remains outside the current dashboard scope.
+Future scope: deeper data-quality auditing (missing intervals, anomalous values and cross-source consistency), plus evaluation of additional observation providers. The [REDEMET portal (DECEA)](https://redemet.decea.mil.br/) is recorded as a **possible future source**; availability of a suitable public data interface, access conditions, coverage and normalization requirements must be evaluated before integration. A UI for configuring sources may be considered later, but source configuration remains outside the current dashboard scope.
 ## Scripts
 
 | Command | Description |
