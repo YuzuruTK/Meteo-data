@@ -126,11 +126,22 @@ export default function PeriodComparison({
     const grouped = groupPrecipitationSamples(precipitationSamples);
     const values = new Map<string, number | null>();
     for (const station of selectedStations) {
-      const boundary = deriveAccumulatedPrecipitation(grouped.get(station.id) ?? []);
-      values.set(station.id, boundary.value);
+      const samples = grouped.get(station.id) ?? [];
+      if (samples.length > 1) {
+        values.set(station.id, deriveAccumulatedPrecipitation(samples).value);
+        continue;
+      }
+      // For periods longer than 48 hours, avoid reading every five-minute
+      // cumulative gauge sample. Estimate the period total from hourly mean
+      // precipitation rates instead (mm/h × one-hour bucket).
+      const rates = rows
+        .filter((row) => row.station_id === station.id)
+        .map((row) => row.precipitation_rate_avg)
+        .filter(isFiniteNumber);
+      values.set(station.id, rates.length > 0 ? rates.reduce((sum, rate) => sum + rate, 0) : null);
     }
     return values;
-  }, [precipitationSamples, selectedStations]);
+  }, [precipitationSamples, selectedStations, rows]);
 
   const comparisons = useMemo(() => {
     const byMetric = new Map<MetricKey, Map<string, PeerComparison>>();
