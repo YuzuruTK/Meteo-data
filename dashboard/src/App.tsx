@@ -65,7 +65,11 @@ const LATEST_METRICS = [
 ] as const;
 
 function localDateValue(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 function dateRangeToUtc(startDate: string, endDate: string): { start: string; end: string } {
   const start = new Date(`${startDate}T00:00:00-03:00`);
@@ -329,7 +333,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="header"><h1>Meteo Data Dashboard</h1><div className="controls">
-        <label>Range<select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>{HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        <label>Time period<select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>{HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
       </div></header>
       {rangePreset === "custom" && <div className="custom-range-controls">
         <label>Start date<input type="date" value={customStartDate} max={customEndDate} onChange={(event) => setCustomStartDate(event.target.value)} /></label>
@@ -340,6 +344,7 @@ export default function App() {
           if (Date.parse(next.end) - Date.parse(next.start) > 30 * 24 * 60 * 60 * 1000) { setRangeError("The maximum selectable range is 30 days."); return; }
           setRangeError(null); setAppliedRange(next);
         }}>Apply range</button>
+        <span className="custom-range-hint">Dates use America/Sao_Paulo time · maximum range: 30 days.</span>
       </div>}
       {rangeError && <div className="error">{rangeError}</div>}
       {error && <div className="error">{error}</div>}
