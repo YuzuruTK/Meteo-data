@@ -99,12 +99,16 @@ export default function App() {
   const [, setPrecipitationError] = useState<string | null>(null);
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Keep the selected station ID array stable when only last-observation
+  // timestamps change during the five-minute status refresh. Otherwise the
+  // chart and precipitation effects would re-query historical data each time.
+  const stationSelectionKey = stations.map((station) => `${station.id}:${station.source_id}`).join("|");
   const activeStationIds = useMemo(() => stations
     .filter((station) =>
       (selectedStationIds === null || selectedStationIds.includes(station.id)) &&
       (enabledSourceIds === null || enabledSourceIds.includes(station.source_id)),
     )
-    .map((station) => station.id), [stations, selectedStationIds, enabledSourceIds]);
+    .map((station) => station.id), [stationSelectionKey, selectedStationIds, enabledSourceIds]);
   useEffect(() => {
     let cancelled = false;
     let inFlight = false;
