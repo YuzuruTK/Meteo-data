@@ -148,9 +148,12 @@ export function applyLocale(locale: Locale): void {
 export function getActiveLocale(): Locale { return activeLocale; }
 
 export function formatHour(hour: string): string {
-  const d = new Date(hour + ":00Z");
+  const normalized = hour.includes("T") ? hour : hour.replace(" ", "T");
+  const d = new Date(normalized.length === 16 ? `${normalized}:00Z` : normalized);
   if (Number.isNaN(d.getTime())) return hour;
-  return d.toLocaleString(activeLocale === "pt-BR" ? "pt-BR" : activeLocale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString(activeLocale === "pt-BR" ? "pt-BR" : activeLocale, {
+    timeZone: "America/Sao_Paulo", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+  });
 }
 
 /**
