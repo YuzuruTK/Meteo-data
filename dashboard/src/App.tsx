@@ -523,11 +523,11 @@ export default function App() {
           <div className="forecast-detail">Today: {forecastSummary.minTemp.toFixed(0)}° / {forecastSummary.maxTemp.toFixed(0)}°</div>
           <div className="forecast-attribution">Forecast provided by Open-Meteo</div>
         </section>}
-        <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "1h"} loading={aggregateLoading} />
+        <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
         </section>
         <section className="table-section" aria-label="Table with data">
           <h2 className="major-section-title">Table with data</h2>
-          <section className="chart-card secondary-data"><h2>{"5-minute aligned observations"}</h2><div className="table-wrap"><table><thead><tr><th>Station</th><th>Hour</th>{SUMMARY_VARIABLES.map((v) => <th key={v.key}>{v.label}</th>)}</tr></thead><tbody>{data?.rows.slice().sort((a, b) => b.hour.localeCompare(a.hour)).slice(0, visibleStationIds.length * 2).map((row, i) => <tr key={i}><td>{stationLabels.get(row.station_id) ?? stationNames.get(row.station_id) ?? row.station_id}</td><td>{formatHour(row.hour)}</td>{SUMMARY_VARIABLES.map((v) => <td key={v.key}>{row[v.key as keyof AggregateResponse["rows"][number]] !== null ? Number(row[v.key as keyof AggregateResponse["rows"][number]]).toFixed(1) : "–"}</td>)}</tr>)}</tbody></table></div></section>
+          <section className="chart-card secondary-data"><h2>{"5-minute aligned observations"}</h2><div className="table-wrap"><table><thead><tr><th>Station</th><th>Time</th>{SUMMARY_VARIABLES.map((v) => <th key={v.key}>{v.label}</th>)}</tr></thead><tbody>{data?.rows.slice().sort((a, b) => b.hour.localeCompare(a.hour)).slice(0, visibleStationIds.length * 2).map((row, i) => <tr key={i}><td>{stationLabels.get(row.station_id) ?? stationNames.get(row.station_id) ?? row.station_id}</td><td>{formatHour(row.hour)}</td>{SUMMARY_VARIABLES.map((v) => <td key={v.key}>{row[v.key as keyof AggregateResponse["rows"][number]] !== null ? Number(row[v.key as keyof AggregateResponse["rows"][number]]).toFixed(1) : "–"}</td>)}</tr>)}</tbody></table></div></section>
         </section>
       </main>}
     </div>
