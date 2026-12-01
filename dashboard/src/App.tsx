@@ -115,6 +115,8 @@ function tempColor(v: number): string {
 export default function App() {
   const [stations, setStations] = useState<Station[]>([]);
   const [selectedStationIds, setSelectedStationIds] = useState<string[] | null>(null);
+  const [enabledSourceIds, setEnabledSourceIds] = useState<string[] | null>(null);
+  const [expandedSourceIds, setExpandedSourceIds] = useState<string[]>([]);
   const [rangePreset, setRangePreset] = useState("24");
   const [customStartDate, setCustomStartDate] = useState(() => {
     const date = new Date(); date.setDate(date.getDate() - 6); return localDateValue(date);
@@ -169,7 +171,7 @@ export default function App() {
       setError(null);
       setAggregateLoading(true);
       try {
-        if (selectedStationIds !== null && selectedStationIds.length === 0) {
+        if (activeStationIds.length === 0) {
           setData((previous) => ({
             columns: previous?.columns ?? [],
             rows: [],
@@ -178,7 +180,7 @@ export default function App() {
           return;
         }
         const next = await fetchAggregates({
-          hours, stations: selectedStationIds ?? undefined,
+          hours, stations: activeStationIds,
           start: appliedRange?.start, end: appliedRange?.end, granularity,
           signal: controller.signal,
         });
@@ -194,7 +196,7 @@ export default function App() {
       cancelled = true;
       controller.abort();
     };
-  }, [hours, selectedStationIds, appliedRange, granularity]);
+  }, [hours, activeStationIds, appliedRange, granularity]);
 
   useEffect(() => {
     let cancelled = false;
@@ -212,7 +214,7 @@ export default function App() {
     setPrecipitationSamples([]);
     fetchPrecipitationSamples({
       hours,
-      stations: selectedStationIds ?? undefined,
+      stations: activeStationIds,
       start: appliedRange?.start, end: appliedRange?.end,
       signal: controller.signal,
     })
@@ -227,7 +229,7 @@ export default function App() {
       cancelled = true;
       controller.abort();
     };
-  }, [hours, selectedStationIds, appliedRange]);
+  }, [hours, activeStationIds, appliedRange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -265,16 +267,18 @@ export default function App() {
     }
     return groups;
   }, [stations]);
-  const selectedStations = useMemo(() => {
-    const selectedIds = selectedStationIds === null
-      ? null
-      : new Set(selectedStationIds);
-    return stations.filter((station) => selectedIds === null || selectedIds.has(station.id));
-  }, [selectedStationIds, stations]);
   const selectedStationIdSet = useMemo(
-    () => new Set(selectedStations.map((station) => station.id)),
-    [selectedStations],
+    () => new Set(selectedStationIds ?? stations.map((station) => station.id)),
+    [selectedStationIds, stations],
   );
+  const enabledSourceIdSet = useMemo(
+    () => new Set(enabledSourceIds ?? Array.from(stationsBySource.keys())),
+    [enabledSourceIds, stationsBySource],
+  );
+  const selectedStations = useMemo(() => stations.filter((station) =>
+    selectedStationIdSet.has(station.id) && enabledSourceIdSet.has(station.source_id),
+  ), [stations, selectedStationIdSet, enabledSourceIdSet]);
+  const activeStationIds = useMemo(() => selectedStations.map((station) => station.id), [selectedStations]);
   const currentSummariesByStation = useMemo(() => {
     const map = new Map<string, CurrentSummary>();
     for (const summary of currentSummaries) map.set(summary.location_id, summary);
@@ -305,16 +309,17 @@ export default function App() {
     setSelectedStationIds(Array.from(selectedIds));
   };
   const toggleCurrentSource = (sourceId: string, checked: boolean) => {
-    const sourceStations = stationsBySource.get(sourceId) ?? [];
-    const selectedIds = new Set(selectedStationIds ?? stations.map((station) => station.id));
-    for (const station of sourceStations) {
-      if (checked) selectedIds.add(station.id);
-      else selectedIds.delete(station.id);
-    }
-    setSelectedStationIds(Array.from(selectedIds));
+    const enabledIds = new Set(enabledSourceIds ?? Array.from(stationsBySource.keys()));
+    if (checked) enabledIds.add(sourceId);
+    else enabledIds.delete(sourceId);
+    setEnabledSourceIds(Array.from(enabledIds));
   };
-  const selectAllCurrentStations = (checked: boolean) => {
-    setSelectedStationIds(checked ? null : []);
+  const selectAllCurrentSources = (checked: boolean) => setEnabledSourceIds(checked ? null : []);
+  const selectAllCurrentStations = (checked: boolean) => setSelectedStationIds(checked ? null : []);
+  const toggleSourceExpansion = (sourceId: string) => {
+    setExpandedSourceIds((current) => current.includes(sourceId)
+      ? current.filter((id) => id !== sourceId)
+      : [...current, sourceId]);
   };
   return (
     <div className="app">
@@ -343,37 +348,45 @@ export default function App() {
             </span>
           </div>
           <fieldset className="source-selector">
-            <legend>Data sources / stations</legend>
+            <legend>Sources and stations</legend>
+            <div className="source-filter-heading">
+              <strong>Active sources</strong>
+              <span>{enabledSourceIdSet.size} of {stationsBySource.size} enabled</span>
+            </div>
             <div className="source-actions">
-              <button type="button" onClick={() => selectAllCurrentStations(true)}>Select all</button>
-              <button type="button" onClick={() => selectAllCurrentStations(false)}>Deselect all</button>
+              <button type="button" onClick={() => selectAllCurrentSources(true)}>Enable all sources</button>
+              <button type="button" onClick={() => selectAllCurrentSources(false)}>Disable all sources</button>
             </div>
             <div className="source-groups">
               {Array.from(stationsBySource, ([sourceId, sourceStations]) => {
-                const allSourceSelected = sourceStations.length > 0 && sourceStations.every((station) => selectedStationIdSet.has(station.id));
-                const someSourceSelected = sourceStations.some((station) => selectedStationIdSet.has(station.id));
-                const partiallySelected = someSourceSelected && !allSourceSelected;
-                return <div className="source-group" key={sourceId}>
-                  <label className={`source-option source-parent${allSourceSelected ? " is-selected" : partiallySelected ? " is-partial" : ""}`}>
-                    <input
-                      type="checkbox"
-                      checked={allSourceSelected}
-                      aria-checked={partiallySelected ? "mixed" : allSourceSelected}
-                      ref={(input) => { if (input) input.indeterminate = partiallySelected; }}
-                      onChange={(event) => toggleCurrentSource(sourceId, event.target.checked)}
-                    />
-                    <span>{sourceLabel(sourceId)}</span>
-                  </label>
-                  {sourceStations.map((station) => <label className={`source-option source-child${selectedStationIdSet.has(station.id) ? " is-selected" : ""}`} key={station.id}>
-                    <input
-                      type="checkbox"
-                      checked={selectedStationIdSet.has(station.id)}
-                      onChange={(event) => toggleCurrentStation(station.id, event.target.checked)}
-                    />
-                    <span>{station.name}</span>
-                  </label>)}
+                const sourceEnabled = enabledSourceIdSet.has(sourceId);
+                const expanded = expandedSourceIds.includes(sourceId);
+                const selectedCount = sourceStations.filter((station) => selectedStationIdSet.has(station.id)).length;
+                return <div className={`source-group${sourceEnabled ? " is-enabled" : " is-disabled"}`} key={sourceId}>
+                  <div className="source-parent-row">
+                    <label className={`source-option source-parent${sourceEnabled ? " is-selected" : ""}`}>
+                      <input type="checkbox" checked={sourceEnabled} onChange={(event) => toggleCurrentSource(sourceId, event.target.checked)} />
+                      <span>{sourceLabel(sourceId)}</span>
+                    </label>
+                    <button className="source-expand" type="button" aria-expanded={expanded} onClick={() => toggleSourceExpansion(sourceId)}>
+                      {expanded ? "Hide" : "Stations"} ({selectedCount}/{sourceStations.length})
+                    </button>
+                  </div>
+                  {expanded && <div className="source-stations">
+                    {sourceStations.map((station) => <label className={`source-option source-child${selectedStationIdSet.has(station.id) ? " is-selected" : ""}`} key={station.id}>
+                      <input type="checkbox" checked={selectedStationIdSet.has(station.id)} onChange={(event) => toggleCurrentStation(station.id, event.target.checked)} />
+                      <span>{station.name}</span>
+                    </label>)}
+                  </div>}
                 </div>;
               })}
+            </div>
+            <div className="station-filter-actions">
+              <strong>Selected stations</strong>
+              <div className="source-actions">
+                <button type="button" onClick={() => selectAllCurrentStations(true)}>Select all stations</button>
+                <button type="button" onClick={() => selectAllCurrentStations(false)}>Deselect all stations</button>
+              </div>
             </div>
           </fieldset>
           {effectiveCurrent.length > 0 && (
