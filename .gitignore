@@ -2,6 +2,7 @@ node_modules/
 .wrangler/
 dist/
 dashboard/dist/
+dashboard/dev-dist/
 dashboard/node_modules/
 .dev.vars
 *.log
