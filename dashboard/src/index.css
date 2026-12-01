@@ -287,3 +287,20 @@ td:last-child, th:last-child { text-align: right; }
 .chart-heading span{color:#7b8794;font-size:.78rem}.weather-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .weather-chart-grid .chart-card{min-width:0}.echart{width:100%;min-width:0}.chart-empty{min-height:180px;display:grid;place-items:center;color:#7b8794}
 @media(max-width:760px){.weather-chart-grid{grid-template-columns:minmax(0,1fr)}.custom-range-controls{align-items:stretch}.custom-range-controls label,.custom-range-controls input,.custom-range-controls button{width:100%}}
+
+
+/* Persistent shared station/source legend for every weather chart. */
+.station-legend{padding:14px 16px;margin-bottom:16px}
+.station-legend-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;margin-bottom:12px}
+.station-legend-heading h2{margin:0;color:#3e4c59;font-size:1rem}
+.station-legend-heading>span{color:#7b8794;font-size:.76rem}
+.station-legend-items{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.station-legend-item{display:flex;align-items:center;gap:9px;min-width:190px;max-width:100%;padding:8px 11px;border:1px solid #e4e7eb;border-radius:8px;background:#fbfcfd}
+.station-legend-swatch{flex:0 0 22px;width:22px;height:4px;border-radius:3px}
+.station-legend-swatch.forecast{height:0;border-top:3px dashed #64748b;background:transparent}
+.station-legend-copy{display:grid;min-width:0;gap:2px}
+.station-legend-copy strong{overflow-wrap:anywhere;color:#334e68;font-size:.82rem;line-height:1.2}
+.station-legend-copy small{overflow-wrap:anywhere;color:#7b8794;font-size:.7rem;line-height:1.2}
+.station-legend-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;color:#7b8794;font-size:.72rem}
+.legend-line-solid,.legend-line-dashed{display:inline-block;width:20px;height:0;border-top:3px solid #52606d;border-radius:2px}
+.legend-line-dashed{margin-left:8px;border-top-style:dashed}
