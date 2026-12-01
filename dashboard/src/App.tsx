@@ -17,17 +17,6 @@ const HOUR_OPTIONS = [
   { value: "custom", label: "Custom range" },
 ];
 
-const EFFECTIVE_METRICS = [
-  { key: "temperature", label: "Temperature", decimals: 1 },
-  { key: "solar_radiation", label: "Solar radiation", decimals: 0 },
-  { key: "humidity", label: "Humidity", decimals: 0 },
-  { key: "pressure", label: "Pressure", decimals: 1 },
-  { key: "wind_speed", label: "Wind speed", decimals: 1 },
-  { key: "wind_gust", label: "Wind gust", decimals: 1 },
-  { key: "wind_direction", label: "Wind direction", decimals: 0 },
-  { key: "uv_index", label: "UV index", decimals: 1 },
-] as const;
-
 function localDateValue(date: Date): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
@@ -96,7 +85,7 @@ export default function App() {
           setError(String(stationResult.reason));
         }
         if (summaryResult.status === "fulfilled") {
-          setCurrentSummaries(summaryResult.value.summaries);
+          setCurrentSummaries(summaryResult.value);
           setCurrentError(null);
         } else {
           setCurrentError(String(summaryResult.reason));
