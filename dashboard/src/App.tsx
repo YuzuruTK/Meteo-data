@@ -93,9 +93,9 @@ export default function App() {
   const [effectiveCurrent, setEffectiveCurrent] = useState<EffectiveCurrentLocation[]>([]);
   const [currentLoading, setCurrentLoading] = useState(true);
   const [currentError, setCurrentError] = useState<string | null>(null);
-  const [precipitationSamples, setPrecipitationSamples] = useState<PrecipitationSample[]>([]);
-  const [precipitationLoading, setPrecipitationLoading] = useState(false);
-  const [precipitationError, setPrecipitationError] = useState<string | null>(null);
+  const [, setPrecipitationSamples] = useState<PrecipitationSample[]>([]);
+  const [, setPrecipitationLoading] = useState(false);
+  const [, setPrecipitationError] = useState<string | null>(null);
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const activeStationIds = useMemo(() => stations
