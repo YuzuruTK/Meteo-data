@@ -204,7 +204,7 @@ export async function getHourlyAverages(
 
 /**
  * Read high-resolution observations for short chart windows. The API limits
- * this indexed raw-table path to 48 hours; longer periods use hourly rollups.
+ * this indexed raw-table path for the dashboard's full 30-day chart window.
  */
 const FIVE_MINUTES_MS = 5 * 60_000;
 const OPEN_METEO_MAX_INTERPOLATION_GAP_MS = 20 * 60_000;
@@ -258,33 +258,33 @@ export function resampleObservationsToFiveMinutes(
     const isOpenMeteo = sourceId.startsWith("open-meteo");
     const sampleTimes = samples.map((row) => Date.parse(row.hour));
 
+    let cursor = 0;
     for (let tick = firstTick; tick <= lastTick; tick += FIVE_MINUTES_MS) {
+      // Advance once through the sorted observations; this keeps a 30-day,
+      // 5-minute chart linear in the number of samples rather than quadratic.
+      while (cursor < sampleTimes.length && sampleTimes[cursor]! < tick - 150_000) cursor++;
+      let rightIndex = cursor;
+      while (rightIndex < sampleTimes.length && sampleTimes[rightIndex]! <= tick) rightIndex++;
+      const before = rightIndex - 1;
+      const after = rightIndex;
+      const candidates = [before, after].filter((index) => index >= 0 && index < samples.length);
       let exactIndex = -1;
       let nearestDistance = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < samples.length; i += 1) {
-        const distance = Math.abs(sampleTimes[i]! - tick);
+      for (const index of candidates) {
+        const distance = Math.abs(sampleTimes[index]! - tick);
         if (distance < nearestDistance) {
           nearestDistance = distance;
-          exactIndex = i;
+          exactIndex = index;
         }
-        if (sampleTimes[i]! > tick + 150_000) break;
       }
 
-      if (nearestDistance <= 150_000 && sampleTimes[exactIndex]! >= startMs && sampleTimes[exactIndex]! < endMs) {
+      if (exactIndex >= 0 && nearestDistance <= 150_000 && sampleTimes[exactIndex]! >= startMs && sampleTimes[exactIndex]! < endMs) {
         const actual = samples[exactIndex]!;
         output.push({ ...actual, hour: new Date(tick).toISOString().slice(0, 16).replace("T", " "), is_interpolated: false });
         continue;
       }
 
-      if (!isOpenMeteo) continue;
-
-      let before = -1;
-      let after = -1;
-      for (let i = 0; i < sampleTimes.length; i += 1) {
-        if (sampleTimes[i]! < tick) before = i;
-        else if (sampleTimes[i]! > tick) { after = i; break; }
-      }
-      if (before < 0 || after < 0) continue;
+      if (!isOpenMeteo || before < 0 || after >= samples.length) continue;
       const leftTime = sampleTimes[before]!;
       const rightTime = sampleTimes[after]!;
       const gap = rightTime - leftTime;
