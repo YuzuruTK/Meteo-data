@@ -207,7 +207,7 @@ export const ptBR = {
   "Could not load the latest readings. Please try again.": "Não foi possível carregar as leituras mais recentes. Tente novamente.",
   "Could not load the station list. Please try again.": "Não foi possível carregar a lista de estações. Tente novamente.",
   "Precipitation": "Precipitação",
-  "Open-Meteo · model data": "Open-Meteo · dados de modelo",
+  "Open-Meteo · model data": "Open-Meteo · dados do modelo",
 } as const;
 
 /**
