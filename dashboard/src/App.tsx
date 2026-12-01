@@ -38,9 +38,7 @@ const SUMMARY_VARIABLES: VarDef[] = [
   { key: "wind_direction_avg", label: "Wind direction", unit: "°" },
 ];
 
-const OPTIONAL_CHART_VARIABLES: VarDef[] = [{ key: "pressure_avg", label: "Pressure", unit: "hPa" }];
-const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00C49F", "#FF8042"];
-
+ 
 const EFFECTIVE_METRICS = [
   { key: "temperature", label: "Temperature", decimals: 1 },
   { key: "solar_radiation", label: "Solar radiation", decimals: 0 },
