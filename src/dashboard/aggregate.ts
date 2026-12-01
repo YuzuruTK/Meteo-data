@@ -337,76 +337,50 @@ export const DEFAULT_STALE_MINUTES = 15;
 
 
 /**
- * List stations that have observations in the given lookback window, so the
- * dashboard can populate a selector. Falls back to all stations if there are
- * no observations in range.
+ * List every configured source/location so a source remains selectable even
+ * before its first successful collection or when its latest data is stale.
  *
- * Each station includes `last_observed_at` (the most recent observation
- * timestamp) and a `stale` flag that is true when the latest observation is
- * older than `staleMinutes` (default 15).
- *
- * Reads the materialized `latest_weather_observations` table (one row per
- * station, maintained by the collector after every successful insert — see
- * src/db/latest.ts and migration 0007) instead of computing MAX(observed_at)
- * over the raw history. The table only carries rows for stations that have
- * at least one observation, so "no rows in the window" falls back to the
- * configured location list exactly as before.
+ * Each station includes its latest observation timestamp and a stale flag.
+ * The latest-state table keeps this lookup bounded to one row per location;
+ * configured locations without observations are returned with null timestamps.
  */
 export async function getStations(
   db: D1Database,
   opts: { hours?: number; staleMinutes?: number } = {},
 ): Promise<StationRow[]> {
-  const hours = opts.hours ?? 24;
-  const hoursClamped = Math.max(1, Math.min(24 * 30, Math.floor(hours)));
   const staleMinutes = opts.staleMinutes ?? DEFAULT_STALE_MINUTES;
 
-  const recent = await db
-    .prepare(
+  const [latest, locations] = await Promise.all([
+    db.prepare(
       `SELECT
          wl.id AS id,
          wl.source_id AS source_id,
          wl.name AS name,
          l.observed_at AS last_observed_at,
          CASE
-           -- datetime() normalizes the stored ISO-8601 UTC string before
-           -- comparison; a raw lexicographic ISO-vs-datetime() comparison
-           -- would never flag a same-day observation as stale (see
-           -- docs/MIGRATIONS.md and tests/timestamp-comparison.test.ts).
+           WHEN l.observed_at IS NULL THEN 0
            WHEN datetime(l.observed_at) < datetime('now', '-${staleMinutes} minutes') THEN 1
            ELSE 0
          END AS stale
        FROM latest_weather_observations l
        JOIN weather_locations wl ON wl.id = l.location_id
-       WHERE datetime(l.observed_at) >= datetime('now', '-${hoursClamped} hours')
        ORDER BY wl.name ASC, wl.id ASC`,
-    )
-    .all<{ id: string; source_id: string; name: string; last_observed_at: string | null; stale: number }>();
-
-  const results = (recent.results ?? []).map((r) => ({
-    id: r.id,
-    source_id: r.source_id,
-    name: r.name,
-    last_observed_at: r.last_observed_at,
-    stale: r.stale === 1,
-  }));
-
-  if (results.length > 0) {
-    return results;
-  }
-
-  // Fallback: list every configured location, even if it has no observations yet.
-  const all = await db
-    .prepare(
+    ).all<{ id: string; source_id: string; name: string; last_observed_at: string | null; stale: number }>(),
+    db.prepare(
       `SELECT id, source_id, name FROM weather_locations
        ORDER BY name ASC, id ASC`,
-    )
-    .all<{ id: string; source_id: string; name: string }>();
+    ).all<{ id: string; source_id: string; name: string }>(),
+  ]);
 
-  return (all.results ?? []).map((r) => ({
-    id: r.id,
-    source_id: r.source_id,
-    name: r.name,
-    last_observed_at: null,
-    stale: false,
-  }));
+  const latestById = new Map((latest.results ?? []).map((row) => [row.id, row]));
+  return (locations.results ?? []).map((location) => {
+    const row = latestById.get(location.id);
+    return {
+      id: location.id,
+      source_id: location.source_id,
+      name: location.name,
+      last_observed_at: row?.last_observed_at ?? null,
+      stale: row?.stale === 1,
+    };
+  });
 }
