@@ -65,7 +65,10 @@ export async function updateDashboardSummary(
          uv_index = excluded.uv_index,
          cloud_cover = excluded.cloud_cover,
          visibility = excluded.visibility,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at
+       -- Prevent an older or delayed upstream response from replacing a
+       -- newer observation already shown as the current reading.
+       WHERE excluded.observed_at >= dashboard_summary.observed_at`,
     )
     .bind(
       obs.location_id,
