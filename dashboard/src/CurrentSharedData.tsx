@@ -42,7 +42,7 @@ export default function CurrentSharedData({
               <article className="current-shared-card" key={metric.key}>
                 <div className="current-shared-card-heading">
                   <h4>{t(metric.label)}</h4>
-                  <span>{metric.count} {t("measurements")}</span>
+                  <span>{metric.count} {t("readings")}</span>
                 </div>
                 <div className="current-shared-stat current-shared-average">
                   <span>{t("Average")}</span>
