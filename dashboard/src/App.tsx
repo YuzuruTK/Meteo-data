@@ -4,10 +4,11 @@ import Indicators from "./Indicators";
 import DataExport from "./DataExport";
 import NotificationSettings from "./NotificationSettings";
 import CurrentReadings from "./CurrentReadings";
-import { fetchAggregates, fetchCurrentReadings, fetchPrecipitationSamples, fetchStations } from "./api";
+import SourceStationSelector from "./SourceStationSelector";
+import { fetchAggregates, fetchCurrentReadings, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
 import { sourceLabel } from "./source";
-import type { AggregateResponse, CurrentSummary, ForecastResponse, PrecipitationSample, Station } from "./types";
+import type { AggregateResponse, CurrentSummary, ForecastResponse, Station } from "./types";
 
 const HOUR_OPTIONS = [
   { value: "24", label: "Last 24 hours" },
@@ -52,21 +53,12 @@ export default function App() {
   const [currentSummaries, setCurrentSummaries] = useState<CurrentSummary[]>([]);
   const [currentLoading, setCurrentLoading] = useState(true);
   const [currentError, setCurrentError] = useState<string | null>(null);
-  const [, setPrecipitationSamples] = useState<PrecipitationSample[]>([]);
-  const [, setPrecipitationLoading] = useState(false);
-  const [, setPrecipitationError] = useState<string | null>(null);
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Keep the selected station ID array stable when only last-observation
   // timestamps change during the five-minute status refresh. Otherwise the
   // chart and precipitation effects would re-query historical data each time.
   const stationSelectionKey = stations.map((station) => `${station.id}:${station.source_id}`).join("|");
-  const activeStationIds = useMemo(() => stations
-    .filter((station) =>
-      (selectedStationIds === null || selectedStationIds.includes(station.id)) &&
-      (enabledSourceIds === null || enabledSourceIds.includes(station.source_id)),
-    )
-    .map((station) => station.id), [stationSelectionKey, selectedStationIds, enabledSourceIds]);
   useEffect(() => {
     let cancelled = false;
     let inFlight = false;
@@ -110,14 +102,13 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    // Fetch once per mount (first load / browser refresh) and whenever the
-    // user changes a filter. No polling: an idle tab generates zero queries
-    // (D1 read conservation, see docs/emergency-d1-mode.md).
+    // Load the full station dataset for the selected period once. Source and
+    // station selectors filter these rows locally, without issuing new queries.
     const refresh = async () => {
       setError(null);
       setAggregateLoading(true);
       try {
-        if (activeStationIds.length === 0) {
+        if (!stationSelectionKey) {
           setData((previous) => ({
             columns: previous?.columns ?? [],
             rows: [],
@@ -126,13 +117,17 @@ export default function App() {
           return;
         }
         const next = await fetchAggregates({
-          hours, stations: activeStationIds,
-          start: appliedRange?.start, end: appliedRange?.end, granularity,
+          hours,
+          start: appliedRange?.start,
+          end: appliedRange?.end,
+          granularity,
           signal: controller.signal,
         });
         if (!cancelled) setData(next);
       } catch (e) {
-        if (!cancelled && !(e instanceof DOMException && e.name === "AbortError")) setError("Could not load historical chart data. Please try again.");
+        if (!cancelled && !(e instanceof DOMException && e.name === "AbortError")) {
+          setError("Could not load historical chart data. Please try again.");
+        }
       } finally {
         if (!cancelled) setAggregateLoading(false);
       }
@@ -142,40 +137,7 @@ export default function App() {
       cancelled = true;
       controller.abort();
     };
-  }, [hours, activeStationIds, appliedRange, granularity]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    if (hours > 48 || (selectedStationIds !== null && selectedStationIds.length === 0)) {
-      setPrecipitationSamples([]);
-      setPrecipitationLoading(false);
-      setPrecipitationError(null);
-      return () => controller.abort();
-    }
-    setPrecipitationLoading(true);
-    setPrecipitationError(null);
-    // Clear the previous selection immediately so a comparison never pairs
-    // new station choices with old samples.
-    setPrecipitationSamples([]);
-    fetchPrecipitationSamples({
-      hours,
-      stations: activeStationIds,
-      start: appliedRange?.start, end: appliedRange?.end,
-      signal: controller.signal,
-    })
-      .then((next) => { if (!cancelled) setPrecipitationSamples(next.samples); })
-      .catch((error) => {
-        if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
-          setPrecipitationError(String(error));
-        }
-      })
-      .finally(() => { if (!cancelled) setPrecipitationLoading(false); });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [hours, activeStationIds, appliedRange]);
+  }, [hours, stationSelectionKey, appliedRange, granularity]);
 
   useEffect(() => {
     let cancelled = false;
@@ -212,6 +174,14 @@ export default function App() {
   const selectedStations = useMemo(() => stations.filter((station) =>
     selectedStationIdSet.has(station.id) && enabledSourceIdSet.has(station.source_id),
   ), [stations, selectedStationIdSet, enabledSourceIdSet]);
+  const visibleStationIdSet = useMemo(
+    () => new Set(selectedStations.map((station) => station.id)),
+    [selectedStations],
+  );
+  const selectedAggregateRows = useMemo(
+    () => (data?.rows ?? []).filter((row) => visibleStationIdSet.has(row.station_id)),
+    [data, visibleStationIdSet],
+  );
   const toggleCurrentStation = (stationId: string, checked: boolean) => {
     const selectedIds = new Set(selectedStationIds ?? stations.map((station) => station.id));
     if (checked) selectedIds.add(stationId);
@@ -270,40 +240,15 @@ export default function App() {
             {activeTab === "current" && (
         <section className="summary current-section" aria-label="Latest readings">
           <NotificationSettings onError={setError} />
-          <section className="source-selector source-selector-compact" aria-label="Sources and stations">
-            <div className="source-selector-title">
-              <div><h3>Sources and stations</h3><span>Choose which station series appear in the charts</span></div>
-              <div className="source-actions">
-                <button type="button" onClick={() => selectAllCurrentSources(true)}>All sources</button>
-                <button type="button" onClick={() => selectAllCurrentSources(false)}>No sources</button>
-                <button type="button" onClick={() => selectAllCurrentStations(true)}>All stations</button>
-                <button type="button" onClick={() => selectAllCurrentStations(false)}>No stations</button>
-              </div>
-            </div>
-            <div className="source-groups source-groups-compact">
-              {Array.from(stationsBySource, ([sourceId, sourceStations]) => {
-                const sourceEnabled = enabledSourceIdSet.has(sourceId);
-                const selectedCount = sourceStations.filter((station) => selectedStationIdSet.has(station.id)).length;
-                return <article className={`source-group source-group-compact${sourceEnabled ? " is-enabled" : " is-disabled"}`} key={sourceId}>
-                  <button className={`source-title-toggle${sourceEnabled ? " is-active" : ""}`} type="button"
-                    aria-pressed={sourceEnabled} onClick={() => toggleCurrentSource(sourceId, !sourceEnabled)}>
-                    <span className="source-status-dot" />
-                    <strong>{sourceLabel(sourceId)}</strong>
-                    <small>{sourceEnabled ? "Active" : "Disabled"}</small>
-                  </button>
-                  <div className="source-station-chips">
-                    {sourceStations.map((station) => {
-                      const selected = selectedStationIdSet.has(station.id);
-                      return <button className={`station-chip${selected ? " is-selected" : ""}`} type="button" key={station.id}
-                        aria-pressed={selected} disabled={!sourceEnabled}
-                        onClick={() => toggleCurrentStation(station.id, !selected)}>{station.name}</button>;
-                    })}
-                  </div>
-                  <span className="source-selection-count">{selectedCount} / {sourceStations.length} stations selected</span>
-                </article>;
-              })}
-            </div>
-          </section>
+          <SourceStationSelector
+            stationsBySource={stationsBySource}
+            enabledSourceIds={enabledSourceIdSet}
+            selectedStationIds={selectedStationIdSet}
+            onToggleSource={toggleCurrentSource}
+            onToggleStation={toggleCurrentStation}
+            onSelectAllSources={selectAllCurrentSources}
+            onSelectAllStations={selectAllCurrentStations}
+          />
           <CurrentReadings
             stations={stations}
             summaries={currentSummaries}
@@ -315,9 +260,18 @@ export default function App() {
             )}
             {activeTab === "visualizations" && (
               <>
+                <SourceStationSelector
+                  stationsBySource={stationsBySource}
+                  enabledSourceIds={enabledSourceIdSet}
+                  selectedStationIds={selectedStationIdSet}
+                  onToggleSource={toggleCurrentSource}
+                  onToggleStation={toggleCurrentStation}
+                  onSelectAllSources={selectAllCurrentSources}
+                  onSelectAllStations={selectAllCurrentStations}
+                />
                 <section className="graphic-section" aria-label="Visualizations">
                   <h2 className="major-section-title">Visualizations</h2>
-                  <WeatherCharts rows={data?.rows ?? []} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
+                  <WeatherCharts rows={selectedAggregateRows} stations={selectedStations} forecast={forecast} granularity={data?.filters.granularity ?? "5m"} loading={aggregateLoading} />
                 </section>
                 <DataExport stations={stations} />
               </>
