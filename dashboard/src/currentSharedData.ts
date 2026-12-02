@@ -11,8 +11,7 @@ export interface SharedMetricStats {
   maximum: number;
 }
 
-export interface SharedSourceStats {
-  sourceId: string;
+export interface SharedStats {
   stationCount: number;
   metrics: SharedMetricStats[];
 }
@@ -29,37 +28,35 @@ const METRICS = [
 ] as const;
 
 /**
- * Summarize variables shared by at least two visible station readings.
- * Sources are kept separate so unlike measurement systems are never mixed.
+ * Summarize shared variables across all visible stations, regardless of source.
+ * Source and station filters are applied before calculating each metric.
  */
-export function buildSharedSourceStats(
+export function buildSharedStats(
   summaries: CurrentSummary[],
   visibleSourceIds: ReadonlySet<string>,
   visibleStationIds: ReadonlySet<string>,
-): SharedSourceStats[] {
-  const groups = new Map<string, CurrentSummary[]>();
-  for (const summary of summaries) {
-    if (!visibleSourceIds.has(summary.source_id) || !visibleStationIds.has(summary.location_id)) continue;
-    const group = groups.get(summary.source_id) ?? [];
-    group.push(summary);
-    groups.set(summary.source_id, group);
+): SharedStats {
+  const rows = summaries.filter((summary) =>
+    visibleSourceIds.has(summary.source_id) && visibleStationIds.has(summary.location_id)
+  );
+  const metrics: SharedMetricStats[] = [];
+
+  for (const metric of METRICS) {
+    const values = rows
+      .map((row) => row[metric.key])
+      .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+    if (values.length < 2) continue;
+    metrics.push({
+      ...metric,
+      count: values.length,
+      average: values.reduce((sum, value) => sum + value, 0) / values.length,
+      minimum: Math.min(...values),
+      maximum: Math.max(...values),
+    });
   }
 
-  return Array.from(groups, ([sourceId, rows]) => {
-    const metrics: SharedMetricStats[] = [];
-    for (const metric of METRICS) {
-      const values = rows
-        .map((row) => row[metric.key])
-        .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
-      if (values.length < 2) continue;
-      metrics.push({
-        ...metric,
-        count: values.length,
-        average: values.reduce((sum, value) => sum + value, 0) / values.length,
-        minimum: Math.min(...values),
-        maximum: Math.max(...values),
-      });
-    }
-    return { sourceId, stationCount: rows.length, metrics };
-  }).filter((group) => group.metrics.length > 0);
+  return {
+    stationCount: new Set(rows.map((row) => row.location_id)).size,
+    metrics,
+  };
 }
