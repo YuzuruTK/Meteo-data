@@ -221,6 +221,7 @@ export const en = {
   "Summary of variables available in at least two visible station readings, grouped by source.": "Summary of variables available in at least two visible station readings, grouped by source.",
   "Select at least two stations with shared measurements to see this summary.": "Select at least two stations with shared measurements to see this summary.",
   "measurements": "measurements",
+  "visible stations": "visible stations",
   "Minimum": "Minimum",
   "Maximum": "Maximum",
 } as const;
