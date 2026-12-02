@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSharedSourceStats } from "./currentSharedData";
+import { buildSharedStats } from "./currentSharedData";
 import type { CurrentSummary } from "./types";
 
 function summary(
@@ -18,39 +18,54 @@ function summary(
   };
 }
 
-describe("buildSharedSourceStats", () => {
-  it("summarizes shared variables using only visible stations and keeps sources separate", () => {
-    const rows = [
-      summary("a", "weather-com-pws", 20, 300, 4),
-      summary("b", "weather-com-pws", 24, 500, 8),
-      summary("c", "open-meteo-current", 10, 100, 2),
-      summary("d", "open-meteo-current", 14, 200, 4),
-    ];
-    const result = buildSharedSourceStats(
+describe("buildSharedStats", () => {
+  const rows = [
+    summary("a", "weather-com-pws", 20, 300, 4),
+    summary("b", "weather-com-pws", 24, 500, 8),
+    summary("c", "open-meteo-current", 10, 100, 2),
+    summary("d", "open-meteo-current", 14, 200, 4),
+  ];
+
+  it("combines measurements from all visible sources into one shared summary", () => {
+    const result = buildSharedStats(
+      rows,
+      new Set(["weather-com-pws", "open-meteo-current"]),
+      new Set(["a", "b", "c", "d"]),
+    );
+    expect(result.stationCount).toBe(4);
+    expect(result.metrics.find((metric) => metric.key === "temperature")).toMatchObject({
+      count: 4, average: 17, minimum: 10, maximum: 24,
+    });
+    expect(result.metrics.find((metric) => metric.key === "solar_radiation")).toMatchObject({
+      count: 4, average: 275, minimum: 100, maximum: 500,
+    });
+    expect(result.metrics.find((metric) => metric.key === "uv_index")).toMatchObject({
+      count: 4, average: 4.5, minimum: 2, maximum: 8,
+    });
+  });
+
+  it("recalculates after source or station filters change", () => {
+    const filtered = buildSharedStats(
       rows,
       new Set(["weather-com-pws", "open-meteo-current"]),
       new Set(["a", "b", "c"]),
     );
+    expect(filtered.metrics.find((metric) => metric.key === "temperature")).toMatchObject({
+      count: 3, average: 18, minimum: 10, maximum: 24,
+    });
 
-    expect(result).toHaveLength(1);
-    expect(result[0]?.sourceId).toBe("weather-com-pws");
-    expect(result[0]?.metrics.find((metric) => metric.key === "temperature")).toMatchObject({
+    const oneSource = buildSharedStats(rows, new Set(["weather-com-pws"]), new Set(["a", "b", "c", "d"]));
+    expect(oneSource.metrics.find((metric) => metric.key === "temperature")).toMatchObject({
       count: 2, average: 22, minimum: 20, maximum: 24,
-    });
-    expect(result[0]?.metrics.find((metric) => metric.key === "solar_radiation")).toMatchObject({
-      average: 400, minimum: 300, maximum: 500,
-    });
-    expect(result[0]?.metrics.find((metric) => metric.key === "uv_index")).toMatchObject({
-      average: 6, minimum: 4, maximum: 8,
     });
   });
 
   it("omits variables that are not available in at least two visible readings", () => {
-    const rows = [
+    const sparse = [
       summary("a", "weather-com-pws", 20, 300, null),
-      summary("b", "weather-com-pws", null, null, 4),
+      summary("b", "open-meteo-current", null, null, 4),
     ];
-    const result = buildSharedSourceStats(rows, new Set(["weather-com-pws"]), new Set(["a", "b"]));
-    expect(result).toHaveLength(0);
+    const result = buildSharedStats(sparse, new Set(["weather-com-pws", "open-meteo-current"]), new Set(["a", "b"]));
+    expect(result.metrics).toHaveLength(0);
   });
 });
