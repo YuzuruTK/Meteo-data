@@ -10,7 +10,6 @@ class FakeD1 {
   subscriptions: Row[] = [];
 
   prepare(sql: string) {
-    const self = this;
     return {
       bind: (...args: unknown[]) => this.execute(sql, args),
       all: () => this.execute(sql, []).all(),
