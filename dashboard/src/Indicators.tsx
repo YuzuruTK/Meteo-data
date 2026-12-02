@@ -99,15 +99,6 @@ export default function Indicators({ stations, summaries }: Props) {
   }, []);
 
   const rows = data?.rows ?? [];
-  const rowsByStation = useMemo(() => {
-    const grouped = new Map<string, DailyIndicatorRow[]>();
-    for (const row of rows) {
-      const list = grouped.get(row.station_id) ?? [];
-      list.push(row);
-      grouped.set(row.station_id, list);
-    }
-    return grouped;
-  }, [rows]);
   const availabilityByStation = useMemo(() => new Map((data?.availability ?? []).map((item) => [item.station_id, item])), [data]);
   const summaryByStation = useMemo(() => new Map(summaries.map((item) => [item.location_id, item])), [summaries]);
 
@@ -183,7 +174,7 @@ export default function Indicators({ stations, summaries }: Props) {
   if (error) return <section className="indicators-page"><p className="error">{error}</p></section>;
 
   return <section className="indicators-page">
-    <div className="indicator-intro"><div><h2>Saúde operacional</h2><p>Disponibilidade calculada desde a data de inclusão de cada estação, considerando horas UTC completas.</p></div><span>Janela: {data?.range.start_day} a {data?.range.end_day}</span></div>
+    <div className="indicator-intro"><div><h2>Saúde operacional</h2><p>Disponibilidade calculada desde a data de inclusão de cada estação, considerando horas UTC completas.</p></div><span>Métricas ambientais: {data?.range.start_day} a {data?.range.end_day}</span></div>
     <div className="indicator-overview">
       <Metric label="Fontes monitoradas" value={String(health.sources.length)} detail={`${health.sources.filter(s => s.state === "online").length} funcionando agora`} />
       <Metric label="Estações monitoradas" value={String(stations.length)} detail={`${health.stationStats.filter(s => s.health === "online").length} recebendo dados`} />
