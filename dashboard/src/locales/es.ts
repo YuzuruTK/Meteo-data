@@ -215,12 +215,15 @@ export const es = {
   "Could not load historical chart data. Please try again.": "No se pudieron cargar los datos históricos de los gráficos. Inténtalo de nuevo.",
   "Could not load the forecast. Please try again.": "No se pudo cargar el pronóstico del tiempo. Inténtalo de nuevo.",
   "Shared data": "Datos compartidos",
-  "Summary of variables available in at least two visible station readings, grouped by source.": "Resumen de las variables presentes en al menos dos mediciones visibles, agrupadas por fuente.",
-  "Select at least two stations with shared measurements to see this summary.": "Selecciona al menos dos estaciones con mediciones compartidas para ver este resumen.",
-  "measurements": "mediciones",
+  "readings": "lecturas",
   "visible stations": "estaciones visibles",
-  "Minimum": "Mínimo",
-  "Maximum": "Máximo",
+  "Minimum": "Mín.",
+  "Maximum": "Máx.",
+  "Summary of variables shared by the visible stations, regardless of source. Filters recalculate these values.": "Resumen de las variables compartidas entre las estaciones visibles, independientemente de la fuente. Los filtros recalculan estos valores.",
+  "Select at least two visible readings of a variable to see this summary.": "Se necesitan al menos dos lecturas visibles de una variable para mostrar este resumen.",
+  "Consolidated current conditions": "Condiciones actuales consolidadas",
+  "Best valid value per variable": "Mejor valor válido por variable",
+  "fallback": "alternativa",
 } as const;
 
 /**
