@@ -309,6 +309,7 @@ export default function App() {
             summaries={currentSummaries}
             loading={currentLoading}
             error={currentError}
+            visibleSourceIds={Array.from(enabledSourceIdSet)}
           />
         </section>
             )}
