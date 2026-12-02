@@ -254,6 +254,7 @@ export default function App() {
             loading={currentLoading}
             error={currentError}
             visibleSourceIds={Array.from(enabledSourceIdSet)}
+            visibleStationIds={Array.from(selectedStationIdSet)}
           />
         </section>
             )}
