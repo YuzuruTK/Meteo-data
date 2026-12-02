@@ -5,6 +5,7 @@ import { getDailyIndicators } from "../src/dashboard/indicators";
 class IndicatorsD1 {
   statements: string[] = [];
   cache: { cache_key: string; payload: string; generated_at: string; expires_at: string } | null = null;
+  availabilityRows = [{ station_id: "station-a", created_at: "2026-11-01T00:00:00.000Z", available_hours: 720, total_hours: 720 }];
   dailyRows = [{
     station_id: "station-a",
     station_name: "Station A",
@@ -31,7 +32,7 @@ class IndicatorsD1 {
         return null as T | null;
       },
       all: async <T,>() => ({
-        results: (sql.includes("FROM weather_observations_daily") ? this.dailyRows : []) as T[],
+        results: (sql.includes("SUM(d.available_hour_count)") ? this.availabilityRows : sql.includes("FROM weather_observations_daily") ? this.dailyRows : []) as T[],
       }),
       run: async () => {
         if (sql.includes("INSERT INTO dashboard_metrics_cache")) {
@@ -63,6 +64,8 @@ describe("daily indicators read model", () => {
     });
     expect(response.rows).toHaveLength(1);
     expect(response.rows[0]?.station_id).toBe("station-a");
+    expect(response.availability[0]).toMatchObject({ station_id: "station-a", available_hours: 720, total_hours: 720 });
+    expect(db.statements.some((sql) => sql.includes("wl.created_at"))).toBe(true);
     expect(response.cache_ttl_seconds).toBe(900);
     expect(db.statements.some((sql) => sql.includes("FROM weather_observations_daily"))).toBe(true);
     expect(db.statements.some((sql) => sql.includes("FROM weather_observations "))).toBe(false);
