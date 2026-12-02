@@ -33,7 +33,7 @@ export default function CurrentSharedData({
         </div>
       </div>
       {stats.metrics.length === 0 ? (
-        <p className="current-shared-empty">{t("Select at least two visible measurements for a variable to see this summary.")}</p>
+        <p className="current-shared-empty">{t("Select at least two visible readings of a variable to see this summary.")}</p>
       ) : (
         <>
           <p className="current-shared-count">{stats.stationCount} {t("visible stations")}</p>
