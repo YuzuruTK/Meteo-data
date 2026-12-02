@@ -1,5 +1,29 @@
 import type { CurrentSummary } from "./types";
 
+/** Arithmetic mean of the finite values actually available for a metric. */
+export function getMean(values: number[]): number | null {
+  const finiteValues = values.filter(Number.isFinite);
+  if (finiteValues.length === 0) return null;
+  return finiteValues.reduce((total, value) => total + value, 0) / finiteValues.length;
+}
+
+/** Signed percentage difference between one reading and its source/metric mean. */
+export function getDeviationFromMeanPercent(value: number, mean: number): number | null {
+  if (!Number.isFinite(value) || !Number.isFinite(mean) || mean === 0) return null;
+  return ((value - mean) / Math.abs(mean)) * 100;
+}
+
+/** Format a signed deviation using the selected dashboard locale. */
+export function formatDeviationPercent(value: number, locale: "pt-BR" | "en" | "es"): string {
+  const intlLocale = locale === "pt-BR" ? "pt-BR" : locale === "es" ? "es-ES" : "en-US";
+  const formatted = new Intl.NumberFormat(intlLocale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    signDisplay: "always",
+  }).format(value);
+  return `${formatted}%`;
+}
+
 export function getSharedObservedAt(summaries: CurrentSummary[]): string | null {
   if (summaries.length === 0) return null;
   const timestamp = summaries[0]!.observed_at;
