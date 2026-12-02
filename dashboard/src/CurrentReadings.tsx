@@ -15,6 +15,7 @@ interface CurrentReadingsProps {
   summaries: CurrentSummary[];
   loading: boolean;
   error: string | null;
+  visibleSourceIds: string[];
 }
 
 const METRICS = [
@@ -37,7 +38,7 @@ function formatMetric(key: MetricKey, value: number, decimals: number, unit: str
   return `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
 }
 
-export default function CurrentReadings({ stations, summaries, loading, error }: CurrentReadingsProps) {
+export default function CurrentReadings({ stations, summaries, loading, error, visibleSourceIds }: CurrentReadingsProps) {
   const { locale } = useI18n();
   const summaryByStation = new Map(summaries.map((summary) => [summary.location_id, summary]));
   const entries = stations.map((station) => ({
@@ -63,8 +64,12 @@ export default function CurrentReadings({ stations, summaries, loading, error }:
     }
   }
 
+  // Keep current-reading cards in sync with the source selector used by the historical charts.
+  const visibleSourceIdSet = new Set(visibleSourceIds);
+  const visibleEntries = entries.filter((entry) => visibleSourceIdSet.has(entry.sourceId));
+
   const groups = new Map<string, typeof entries>();
-  for (const entry of entries) {
+  for (const entry of visibleEntries) {
     const group = groups.get(entry.sourceId) ?? [];
     group.push(entry);
     groups.set(entry.sourceId, group);
