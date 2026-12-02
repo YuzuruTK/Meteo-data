@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { D1Database } from "@cloudflare/workers-types";
 import { insertSubscription, removeSubscription, listSubscriptions } from "../src/push/subscriptions";
 import { validatePublicKeyFormat, toBase64Url } from "../src/push/vapid";
