@@ -215,6 +215,7 @@ export default function App() {
       <div className="dashboard-main">
         <header className="header">
           <div><h1>Meteo Data Dashboard</h1><p className="page-subtitle">{activeTab === "indicators" ? "Indicators" : activeTab === "current" ? "Current readings" : "Visualizations"}</p></div>
+        </header>
         {error && <div className="error">{error}</div>}
         {!data && !error && <div className="loading">Loading…</div>}
         {(data || currentSummaries.length > 0 || stations.length > 0) && (
