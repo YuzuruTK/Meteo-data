@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterVisibleEntries, formatDeviationPercent, formatObservedAt, formatWindDirection, getCurrentInsights, getDeviationFromMeanPercent, getMean, getSharedObservedAt } from "./currentReadings";
+import { filterVisibleEntries, formatDeviationPercent, formatObservedAt, formatWindDirection, getCurrentInsights, getDeviationFromMeanPercent, getDeviationTone, getMean, getSharedObservedAt } from "./currentReadings";
 import type { CurrentSummary } from "./types";
 
 const makeSummary = (overrides: Partial<CurrentSummary> = {}): CurrentSummary => ({
@@ -53,6 +53,9 @@ describe("current readings helpers", () => {
     expect(getDeviationFromMeanPercent(18, 24)).toBe(-25);
     expect(getDeviationFromMeanPercent(24, 24)).toBe(0);
     expect(getDeviationFromMeanPercent(10, 0)).toBeNull();
+    expect(getDeviationTone(12.3)).toBe("positive");
+    expect(getDeviationTone(-12.3)).toBe("negative");
+    expect(getDeviationTone(0)).toBe("neutral");
     expect(formatDeviationPercent(12.34, "pt-BR")).toBe("+12,3%");
     expect(formatDeviationPercent(-12.34, "en")).toBe("-12.3%");
   });
