@@ -6,6 +6,7 @@ import {
   getDeviationFromMeanPercent,
   getMean,
   getSharedObservedAt,
+  filterVisibleEntries,
 } from "./currentReadings";
 import { sourceLabel } from "./source";
 import { useI18n } from "./i18n";
@@ -16,6 +17,7 @@ interface CurrentReadingsProps {
   loading: boolean;
   error: string | null;
   visibleSourceIds: string[];
+  visibleStationIds: string[];
 }
 
 const METRICS = [
@@ -38,7 +40,7 @@ function formatMetric(key: MetricKey, value: number, decimals: number, unit: str
   return `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
 }
 
-export default function CurrentReadings({ stations, summaries, loading, error, visibleSourceIds }: CurrentReadingsProps) {
+export default function CurrentReadings({ stations, summaries, loading, error, visibleSourceIds, visibleStationIds }: CurrentReadingsProps) {
   const { locale } = useI18n();
   const summaryByStation = new Map(summaries.map((summary) => [summary.location_id, summary]));
   const entries = stations.map((station) => ({
@@ -64,9 +66,13 @@ export default function CurrentReadings({ stations, summaries, loading, error, v
     }
   }
 
-  // Keep current-reading cards in sync with the source selector used by the historical charts.
-  const visibleSourceIdSet = new Set(visibleSourceIds);
-  const visibleEntries = entries.filter((entry) => visibleSourceIdSet.has(entry.sourceId));
+  // Apply exactly the same source and station selections as the historical charts.
+  const visibleEntries = filterVisibleEntries(
+    entries,
+    new Set(visibleSourceIds),
+    new Set(visibleStationIds),
+  );
+  const visibleSummaries = visibleEntries.flatMap((entry) => entry.summary ? [entry.summary] : []);
 
   const groups = new Map<string, typeof entries>();
   for (const entry of visibleEntries) {
@@ -75,7 +81,7 @@ export default function CurrentReadings({ stations, summaries, loading, error, v
     groups.set(entry.sourceId, group);
   }
 
-  const sharedTimestamp = getSharedObservedAt(summaries);
+  const sharedTimestamp = getSharedObservedAt(visibleSummaries);
 
   return (
     <section className="current-readings-section" aria-label="Latest readings">
