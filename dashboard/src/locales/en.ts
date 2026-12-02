@@ -162,7 +162,7 @@ export const en = {
   "Active": "Active",
   "Disabled": "Disabled",
   "stations selected": "stations selected",
-  "Percentages show each value's deviation from the average of the same metric among stations from that source.": "The latest saved observation for each source and station. Values are kept separate by source.",
+  "Percentages show each value's deviation from the average of the same metric among stations from that source.": "Percentages show how far each value is above or below the average of the same metric across visible stations from the same source.",
   "All observations": "All observations",
   "Observation time is shown on each station": "Observation time is shown on each station",
   "Loading latest observations…": "Loading latest observations…",
