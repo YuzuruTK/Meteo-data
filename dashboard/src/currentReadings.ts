@@ -24,6 +24,13 @@ export function getDeviationFromMeanPercent(value: number, mean: number): number
   return ((value - mean) / Math.abs(mean)) * 100;
 }
 
+/** Classify a percentage deviation for visual comparison. */
+export function getDeviationTone(value: number): "positive" | "negative" | "neutral" {
+  if (value > 0) return "positive";
+  if (value < 0) return "negative";
+  return "neutral";
+}
+
 /** Format a signed deviation using the selected dashboard locale. */
 export function formatDeviationPercent(value: number, locale: "pt-BR" | "en" | "es"): string {
   const intlLocale = locale === "pt-BR" ? "pt-BR" : locale === "es" ? "es-ES" : "en-US";
