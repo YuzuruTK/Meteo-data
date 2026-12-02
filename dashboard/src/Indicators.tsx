@@ -4,7 +4,6 @@ import { fetchIndicators } from "./api";
 import { sourceLabel } from "./source";
 import type { CurrentSummary, DailyIndicatorResponse, DailyIndicatorRow, Station } from "./types";
 
-const WINDOW_HOURS = 30 * 24;
 const FRESH_MINUTES = 15;
 const DELAYED_MINUTES = 60;
 const PERIODS = [
@@ -109,15 +108,17 @@ export default function Indicators({ stations, summaries }: Props) {
     }
     return grouped;
   }, [rows]);
+  const availabilityByStation = useMemo(() => new Map((data?.availability ?? []).map((item) => [item.station_id, item])), [data]);
   const summaryByStation = useMemo(() => new Map(summaries.map((item) => [item.location_id, item])), [summaries]);
 
   const health = useMemo(() => {
     const stationStats = stations.map((station) => {
-      const stationRows = rowsByStation.get(station.id) ?? [];
-      const availableHours = stationRows.reduce((sum, row) => sum + Number(row.available_hour_count ?? 0), 0);
-      const availability = Math.min(100, availableHours / WINDOW_HOURS * 100);
+      const availabilityData = availabilityByStation.get(station.id);
+      const availableHours = Number(availabilityData?.available_hours ?? 0);
+      const totalHours = Number(availabilityData?.total_hours ?? 0);
+      const availability = totalHours > 0 ? Math.min(100, availableHours / totalHours * 100) : 0;
       const latest = station.last_observed_at ?? summaryByStation.get(station.id)?.observed_at ?? null;
-      return { station, availability, health: healthFor(latest), latest, availableHours };
+      return { station, availability, health: healthFor(latest), latest, availableHours, totalHours, addedAt: availabilityData?.created_at ?? null };
     });
     const sources = Array.from(new Set(stations.map((station) => station.source_id))).map((sourceId) => {
       const items = stationStats.filter((item) => item.station.source_id === sourceId);
@@ -128,7 +129,7 @@ export default function Indicators({ stations, summaries }: Props) {
       return { sourceId, items, online, delayed, availability, state };
     });
     return { stationStats, sources };
-  }, [stations, rowsByStation, summaryByStation]);
+  }, [stations, availabilityByStation, summaryByStation]);
 
   const metrics = useMemo(() => {
     const maxSolar = rows.reduce<number | null>((max, row) =>
@@ -182,11 +183,11 @@ export default function Indicators({ stations, summaries }: Props) {
   if (error) return <section className="indicators-page"><p className="error">{error}</p></section>;
 
   return <section className="indicators-page">
-    <div className="indicator-intro"><div><h2>Saúde operacional</h2><p>Disponibilidade calculada a partir das agregações diárias dos últimos 30 dias completos.</p></div><span>Janela: {data?.range.start_day} a {data?.range.end_day}</span></div>
+    <div className="indicator-intro"><div><h2>Saúde operacional</h2><p>Disponibilidade calculada desde a data de inclusão de cada estação, considerando horas UTC completas.</p></div><span>Janela: {data?.range.start_day} a {data?.range.end_day}</span></div>
     <div className="indicator-overview">
       <Metric label="Fontes monitoradas" value={String(health.sources.length)} detail={`${health.sources.filter(s => s.state === "online").length} funcionando agora`} />
       <Metric label="Estações monitoradas" value={String(stations.length)} detail={`${health.stationStats.filter(s => s.health === "online").length} recebendo dados`} />
-      <Metric label="Disponibilidade média" value={`${fmt(health.stationStats.length ? health.stationStats.reduce((s, x) => s + x.availability, 0) / health.stationStats.length : null)}%`} detail="Horas com ao menos uma observação" />
+      <Metric label="Disponibilidade média" value={`${fmt(health.stationStats.length ? health.stationStats.reduce((s, x) => s + x.availability, 0) / health.stationStats.length : null)}%`} detail="Horas com ao menos uma observação desde a inclusão das estações" />
     </div>
     <div className="indicator-section-heading"><h3>Fontes</h3><span>Estado atual e disponibilidade histórica</span></div>
     <div className="indicator-source-grid">
@@ -198,8 +199,8 @@ export default function Indicators({ stations, summaries }: Props) {
       </article>)}
     </div>
     <div className="indicator-section-heading"><h3>Estações</h3><span>Online ≤ 15 min · atrasada entre 15 e 60 min · offline acima de 60 min</span></div>
-    <div className="indicator-table-wrap"><table className="indicator-table"><thead><tr><th>Estação</th><th>Fonte</th><th>Estado</th><th>Disponibilidade</th><th>Último dado</th></tr></thead><tbody>
-      {health.stationStats.map((item) => <tr key={item.station.id}><td>{item.station.name}</td><td>{sourceLabel(item.station.source_id)}</td><td><span className={statusClass(item.health)}>{statusLabel(item.health)}</span></td><td>{fmt(item.availability)}%</td><td>{item.latest ? new Date(timestamp(item.latest)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "Sem registros"}</td></tr>)}
+    <div className="indicator-table-wrap"><table className="indicator-table"><thead><tr><th>Estação</th><th>Fonte</th><th>Estado</th><th>Disponibilidade</th><th>Desde</th><th>Último dado</th></tr></thead><tbody>
+      {health.stationStats.map((item) => <tr key={item.station.id}><td>{item.station.name}</td><td>{sourceLabel(item.station.source_id)}</td><td><span className={statusClass(item.health)}>{statusLabel(item.health)}</span></td><td>{item.totalHours > 0 ? `${fmt(item.availability)}%` : "—"}</td><td>{item.addedAt ? new Date(item.addedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</td><td>{item.latest ? new Date(timestamp(item.latest)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "Sem registros"}</td></tr>)}
     </tbody></table></div>
 
     <div className="indicator-intro indicator-environment-intro"><div><h2>Métricas ambientais</h2><p>Análise exploratória das observações históricas; não representa previsão nem causalidade.</p></div><span>Dados observados</span></div>
