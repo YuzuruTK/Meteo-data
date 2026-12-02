@@ -36,8 +36,16 @@ export interface DailyIndicatorRow {
   uv_hourly_profile_json: string;
 }
 
+export interface StationAvailabilityRow {
+  station_id: string;
+  created_at: string;
+  available_hours: number;
+  total_hours: number;
+}
+
 export interface DailyIndicatorResponse {
   rows: DailyIndicatorRow[];
+  availability: StationAvailabilityRow[];
   generated_at: string;
   range: { days: number; start_day: string; end_day: string };
   cache_ttl_seconds: number;
@@ -67,7 +75,7 @@ export async function getDailyIndicators(
   const todayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const endDay = utcDay(new Date(todayStart - DAY_MS));
   const startDay = utcDay(new Date(todayStart - INDICATOR_WINDOW_DAYS * DAY_MS));
-  const cacheKey = `indicators:v2:${startDay}:${endDay}:America-Sao_Paulo`;
+  const cacheKey = `indicators:v3:${startDay}:${endDay}:America-Sao_Paulo`;
 
   const cached = await db.prepare(
     `SELECT payload FROM dashboard_metrics_cache
@@ -107,8 +115,23 @@ export async function getDailyIndicators(
      ORDER BY d.day ASC, wl.name ASC`,
   ).bind(startDay, endDay).all<DailyIndicatorRow>();
 
+  const availabilityResult = await db.prepare(
+    `SELECT
+       wl.id AS station_id,
+       wl.created_at,
+       COALESCE(SUM(d.available_hour_count), 0) AS available_hours,
+       MAX(0, CAST((julianday(?) - julianday(wl.created_at)) * 24 AS INTEGER)) AS total_hours
+     FROM weather_locations wl
+     LEFT JOIN weather_observations_daily d
+       ON d.location_id = wl.id
+      AND d.day >= substr(wl.created_at, 1, 10)
+      AND d.day <= ?
+     GROUP BY wl.id, wl.created_at`,
+  ).bind(new Date(todayStart).toISOString(), endDay).all<StationAvailabilityRow>();
+
   const payload: DailyIndicatorResponse = {
     rows: result.results ?? [],
+    availability: availabilityResult.results ?? [],
     generated_at: nowIso,
     range: { days: INDICATOR_WINDOW_DAYS, start_day: startDay, end_day: endDay },
     cache_ttl_seconds: INDICATOR_CACHE_TTL_SECONDS,
