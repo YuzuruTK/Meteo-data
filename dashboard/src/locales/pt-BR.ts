@@ -220,7 +220,6 @@ export const ptBR = {
   "Shared data": "Dados compartilhados",
   "Summary of variables available in at least two visible station readings, grouped by source.": "Resumo das variáveis presentes em pelo menos duas medições visíveis, agrupadas por fonte.",
   "Select at least two stations with shared measurements to see this summary.": "Selecione ao menos duas estações com medições em comum para visualizar este resumo.",
-  "visible stations": "estações visíveis",
   "measurements": "medições",
   "Minimum": "Mínima",
   "Maximum": "Máxima",
