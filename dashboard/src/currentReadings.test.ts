@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDeviationPercent, formatObservedAt, formatWindDirection, getCurrentInsights, getDeviationFromMeanPercent, getMean, getSharedObservedAt } from "./currentReadings";
+import { filterVisibleEntries, formatDeviationPercent, formatObservedAt, formatWindDirection, getCurrentInsights, getDeviationFromMeanPercent, getMean, getSharedObservedAt } from "./currentReadings";
 import type { CurrentSummary } from "./types";
 
 const makeSummary = (overrides: Partial<CurrentSummary> = {}): CurrentSummary => ({
@@ -24,6 +24,24 @@ const makeSummary = (overrides: Partial<CurrentSummary> = {}): CurrentSummary =>
 });
 
 describe("current readings helpers", () => {
+  it("applies source and individual station selections together", () => {
+    const entries = [
+      { id: "pws-1", sourceId: "weather-com-pws" },
+      { id: "pws-2", sourceId: "weather-com-pws" },
+      { id: "om-1", sourceId: "open-meteo-current" },
+    ];
+    expect(filterVisibleEntries(
+      entries,
+      new Set(["weather-com-pws", "open-meteo-current"]),
+      new Set(["pws-2", "om-1"]),
+    )).toEqual([entries[1], entries[2]]);
+    expect(filterVisibleEntries(
+      entries,
+      new Set(["weather-com-pws"]),
+      new Set(["om-1"]),
+    )).toEqual([]);
+  });
+
   it("calculates a mean from the available finite values", () => {
     expect(getMean([10, 20, 30, 40])).toBe(25);
     expect(getMean([10, Number.NaN, 30])).toBe(20);
