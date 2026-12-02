@@ -220,7 +220,6 @@ export const en = {
   "Shared data": "Shared data",
   "Summary of variables available in at least two visible station readings, grouped by source.": "Summary of variables available in at least two visible station readings, grouped by source.",
   "Select at least two stations with shared measurements to see this summary.": "Select at least two stations with shared measurements to see this summary.",
-  "visible stations": "visible stations",
   "measurements": "measurements",
   "Minimum": "Minimum",
   "Maximum": "Maximum",
