@@ -221,6 +221,7 @@ export const ptBR = {
   "Summary of variables available in at least two visible station readings, grouped by source.": "Resumo das variáveis presentes em pelo menos duas medições visíveis, agrupadas por fonte.",
   "Select at least two stations with shared measurements to see this summary.": "Selecione ao menos duas estações com medições em comum para visualizar este resumo.",
   "measurements": "medições",
+  "visible stations": "estações visíveis",
   "Minimum": "Mínima",
   "Maximum": "Máxima",
 } as const;
