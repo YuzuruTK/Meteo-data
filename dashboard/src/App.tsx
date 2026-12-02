@@ -4,6 +4,7 @@ import Indicators from "./Indicators";
 import DataExport from "./DataExport";
 import NotificationSettings from "./NotificationSettings";
 import CurrentReadings from "./CurrentReadings";
+import CurrentSharedData from "./CurrentSharedData";
 import SourceStationSelector from "./SourceStationSelector";
 import { fetchAggregates, fetchCurrentReadings, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
@@ -232,6 +233,11 @@ export default function App() {
             onToggleStation={toggleCurrentStation}
             onSelectAllSources={selectAllCurrentSources}
             onSelectAllStations={selectAllCurrentStations}
+          />
+          <CurrentSharedData
+            summaries={currentSummaries}
+            visibleSourceIds={Array.from(enabledSourceIdSet)}
+            visibleStationIds={Array.from(selectedStationIdSet)}
           />
           <CurrentReadings
             stations={stations}
