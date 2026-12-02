@@ -501,7 +501,7 @@ Os limiares podem ser configurados pelas variáveis FORECAST_* do Wrangler/ambie
 - VAPID público/privado ausente: não executa a entrega de alertas.
 - POST /api/push/test: envia uma notificação de teste para as inscrições existentes, protegido pelo segredo do coletor.
 
-## 8. Recursos legados de banco ainda presentes
+## 8. Recursos fora da interface principal e estruturas legadas
 
 Os módulos de aplicação sem consumidores foram removidos. Permanecem apenas estruturas antigas do schema, preservadas para não alterar o histórico de migrations ou quebrar bancos já provisionados:
 
@@ -547,7 +547,7 @@ As flags são controles operacionais e ficam desabilitadas por padrão.
 - Conta/configuração Cloudflare para comandos que acessam recursos remotos.
 - Variáveis e secrets necessários para executar todas as integrações em produção.
 
-### 11.2 Comandos de desenvolvimento
+### 10.2 Comandos de desenvolvimento
 
 | Comando | Descrição |
 | --- | --- |
@@ -567,11 +567,11 @@ As flags são controles operacionais e ficam desabilitadas por padrão.
 
 **Atenção:** npm run deploy e npm run migrate:remote alteram recursos remotos. Não os use como comandos de validação local. O dry-run de build é npm run build.
 
-### 11.3 Dashboard local com API
+### 10.3 Dashboard local com API
 
 O Vite encaminha requisições /api para o Worker local em http://localhost:8787 por padrão. É possível alterar o destino com DASHBOARD_API_TARGET. Rode o Worker e o Vite em terminais separados quando desejar desenvolver a interface integrada à API.
 
-### 11.4 Banco local de exemplo
+### 10.4 Banco local de exemplo
 
 - npm run db:example executa scripts/sync-example-db.mjs.
 - O script exporta tabelas meteorológicas selecionadas do D1 remoto para um snapshot SQL local.
@@ -583,7 +583,7 @@ O Vite encaminha requisições /api para o Worker local em http://localhost:8787
 
 **Importante:** apesar de a execução final usar um D1 local isolado, a sincronização pode exportar dados do D1 remoto. O comando deve ser tratado como operação que acessa o banco remoto, e não como fixture puramente local.
 
-### 11.5 Migrations
+### 10.5 Migrations
 
 As migrations devem ser aplicadas na ordem disponível:
 1. 0001_initial_schema.sql — tabelas principais de locais, observações e execuções.
