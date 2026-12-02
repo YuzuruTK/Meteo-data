@@ -43,7 +43,7 @@ Worker API -> Dashboard React + Vite
 
 A navegação possui três áreas:
 
-- **Indicadores:** saúde das fontes/estações, disponibilidade horária dos últimos 30 dias, picos e perfis de radiação solar/UV e correlações exploratórias.
+- **Indicadores:** saúde das fontes/estações, disponibilidade horária desde a inclusão de cada estação, picos e perfis de radiação solar/UV e correlações exploratórias.
 - **Dados Atuais:** notificações, filtros compartilhados de fontes/estações, resumo estatístico geral e cards individuais.
 - **Visualizações:** séries históricas, intervalo relativo ou personalizado, previsão separada e exportação CSV.
 
