@@ -465,7 +465,8 @@ O Service Worker usa Workbox para precache dos assets. Ao receber um push, exibe
 ### 7.3 Alertas operacionais ativos
 
 Depois de cada coleta, o Worker verifica o resultado das requisições:
-- Três falhas consecutivas de cinco minutos (aproximadamente 15 minutos) caracterizam transição para offline.
+- Uma tentativa é considerada não saudável quando a requisição falha ou quando não há uma nova observação inserida (stored=false). Como uma resposta duplicada também retorna stored=false, repetições do mesmo timestamp podem incrementar o contador de falhas mesmo com HTTP bem-sucedido; este é o critério atualmente implementado.
+- Três tentativas consecutivas não saudáveis de ciclos de cinco minutos (aproximadamente 15 minutos) caracterizam transição para offline.
 - Uma falha total de uma fonte gera um alerta no nível da fonte, evitando uma notificação repetida por cada estação pertencente a ela.
 - Se apenas uma estação falha e as demais da fonte continuam saudáveis, o alerta pode ser individual da estação.
 - Quando a fonte ou estação volta a responder, uma notificação de recuperação é enviada uma única vez.
@@ -493,7 +494,7 @@ Os limiares podem ser configurados pelas variáveis FORECAST_* do Wrangler/ambie
 
 ### 7.5 Fluxo legado de início de chuva
 
-Há código para detectar transição de estação seca para chuvosa em src/push/rain.ts e para enviar o alerta em src/push/alerts.ts. O limiar é 0,1 mm/h, com mensagens classificadas como chuva leve, moderada ou forte. A tabela weather_alert_state mantém o estado por estação.
+Há código para detectar transição de estação seca para chuvosa em src/push/rain.ts e para enviar o alerta em src/push/alerts.ts. O helper buildPushSendOptions, no mesmo módulo alerts.ts, é utilizado pelo fluxo ativo para montar as opções VAPID; o que está fora do fluxo atual é a execução de runRainAlerts. O limiar é 0,1 mm/h, com mensagens classificadas como chuva leve, moderada ou forte. A tabela weather_alert_state mantém o estado por estação.
 
 **Esse fluxo não é invocado pelo Worker atual.** O processamento ativo executado após a coleta chama alertas operacionais e alertas de previsão; não chama runRainAlerts. Portanto, o código legado de início de chuva não deve ser interpretado como uma notificação ativa no snapshot documentado.
 
@@ -735,7 +736,7 @@ O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes
 | subscriptions.ts | Persistência e consulta de inscrições anônimas. |
 | send.ts | Envio em lote e limpeza de endpoints expirados. |
 | vapid.ts | Conversão/validação de chaves VAPID. |
-| alerts.ts | Helper legado para alerta de chuva e configuração de envio. |
+| alerts.ts | Contém runRainAlerts, legado de início de chuva, e buildPushSendOptions, helper VAPID usado pelo Worker ativo. |
 | rain.ts | Detecção de transição seca→chuva do fluxo legado. |
 | operational.ts | Detecção de falhas de fonte/estação e recuperação. |
 | forecast.ts | Regras de alerta de previsão e deduplicação. |
