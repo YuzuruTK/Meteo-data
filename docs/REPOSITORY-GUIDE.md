@@ -2,7 +2,7 @@
 
 > Documentação funcional e técnica do repositório: arquitetura, fluxos de execução, funcionalidades, persistência, rotas, configuração, testes e limitações conhecidas.
 >
-> **Base analisada:** branch **feat/current-readings-notification-ui**, commit **2f502edef348fcc27604daf6f6f33fa1c2d39020**. Este guia descreve o código existente nesse snapshot; alterações posteriores podem modificar o comportamento.
+> **Base analisada:** branch **feat/current-readings-notification-ui**, PR **#23**. Este guia descreve o código existente nesse snapshot; alterações posteriores podem modificar o comportamento.
 
 ## 1. Visão geral
 
@@ -495,50 +495,23 @@ O horizonte padrão é de 24 horas. Cada categoria de alerta mantém chave de ev
 
 Os limiares podem ser configurados pelas variáveis FORECAST_* do Wrangler/ambiente.
 
-### 7.5 Fluxo legado de início de chuva
-
-Há código para detectar transição de estação seca para chuvosa em src/push/rain.ts e para enviar o alerta em src/push/alerts.ts. O helper buildPushSendOptions, no mesmo módulo alerts.ts, é utilizado pelo fluxo ativo para montar as opções VAPID; o que está fora do fluxo atual é a execução de runRainAlerts. O limiar é 0,1 mm/h, com mensagens classificadas como chuva leve, moderada ou forte. A tabela weather_alert_state mantém o estado por estação.
-
-**Esse fluxo não é invocado pelo Worker atual.** O processamento ativo executado após a coleta chama alertas operacionais e alertas de previsão; não chama runRainAlerts. Portanto, o código legado de início de chuva não deve ser interpretado como uma notificação ativa no snapshot documentado.
-
-### 7.6 Controles para notificações
+### 7.5 Controles para notificações
 
 - DISABLE_ALERTS=true: ignora o processamento de alertas após a coleta.
 - VAPID público/privado ausente: não executa a entrega de alertas.
 - POST /api/push/test: envia uma notificação de teste para as inscrições existentes, protegido pelo segredo do coletor.
 
-## 8. Comparação de períodos: módulo existente não conectado
+## 8. Recursos legados de banco ainda presentes
 
-O repositório contém **dashboard/src/PeriodComparison.tsx** e **dashboard/src/metrics.ts**, além de testes para essas regras. No snapshot documentado, **PeriodComparison não está importado nem renderizado por App.tsx**, portanto não aparece como uma tela funcional na navegação atual.
-
-A implementação presente no código calcula estatísticas por estação para um período e compara cada estação com a média das demais estações selecionadas da mesma fonte. Há métricas primárias e secundárias, faixas de mínimo/máximo, cobertura de dados e indicação visual de diferença positiva/negativa/neutra.
-
-Regras da implementação:
-- A média do período é ponderada pela quantidade de observações em cada hora.
-- A cobertura suficiente exige que pelo menos 50% das horas esperadas tenham dados para a métrica.
-- Valores sem dados são excluídos da referência; não são transformados em zero.
-- Temperatura, umidade, UV e vento são comparados por diferença absoluta.
-- Radiação solar e precipitação podem usar diferença percentual quando a referência não é zero.
-- Temperatura não é interpretada como percentual, pois a escala Celsius não possui zero absoluto.
-- Precipitação acumulada é derivada de leituras cumulativas; queda no contador é tratada como reset do pluviômetro. Um intervalo superior a 30 minutos torna o acumulado indisponível.
-- A comparação só aparece quando há pelo menos duas estações selecionadas.
-
-Esse módulo deve ser integrado explicitamente à navegação antes de ser tratado como parte da interface ativa.
-
-## 9. Recursos presentes no código, mas não conectados ao fluxo atual
-
-Para evitar confusão entre arquivo existente e funcionalidade efetivamente utilizada:
+Os módulos de aplicação sem consumidores foram removidos. Permanecem apenas estruturas antigas do schema, preservadas para não alterar o histórico de migrations ou quebrar bancos já provisionados:
 
 | Recurso | Situação no snapshot |
 | --- | --- |
-| src/db/effective-current.ts | Implementa uma política antiga de escolha de valor efetivo entre fontes, mas não é importado pelo fluxo ativo. Manter apenas se houver interesse em preservar essa implementação histórica; sua remoção deve incluir tipos e testes associados. |
-| dashboard/src/PeriodComparison.tsx e dashboard/src/metrics.ts | Implementam comparação histórica por estação, mas não são montados/importados por App.tsx. Não confundir com a comparação percentual atual dos cards, que possui implementação própria. |
-| src/push/rain.ts e src/push/alerts.ts | Implementam transição seca→chuva, mas runRainAlerts não é chamado pelo Worker atual. |
-| weather_alert_state | Tabela do fluxo legado de início de chuva; não é usada pelo caminho ativo de alertas operacionais/de previsão. |
+| weather_alert_state | Tabela criada para o antigo alerta de início de chuva. O código foi removido por não ter consumidores ativos; a tabela permanece apenas no histórico de migrations e não participa dos alertas atuais. |
 | dashboard_summary | Tabela criada por migration antiga; o resumo atual é lido de latest_weather_observations. Não remover retroativamente de migrations aplicadas; eventual remoção exige nova migration após conferir scripts e ambientes antigos. |
 | /api/quality/comparisons | Endpoint backend implementado para comparação cruzada; não há uma tela própria na navegação do dashboard atual. |
 
-## 10. Configuração, segredos e operação
+## 9. Configuração, segredos e operação
 
 A configuração do Worker fica em **wrangler.jsonc**:
 - Nome do Worker: meteo-data-collector.
@@ -556,7 +529,7 @@ Segredos usados:
 
 Não coloque valores de segredo no JSON versionado, no código ou em commits. A configuração da fonte usa placeholders de ambiente e o Worker faz a interpolação em tempo de execução.
 
-### 10.1 Modo emergencial para preservar quota D1
+### 9.1 Modo emergencial para preservar quota D1
 
 Há três flags independentes:
 - READ_ONLY_EMERGENCY=true: desativa endpoints de leitura mais custosos com resposta 503 sem consulta ao banco, preservando /api/summary.
@@ -565,9 +538,9 @@ Há três flags independentes:
 
 As flags são controles operacionais e ficam desabilitadas por padrão.
 
-## 11. Executar, testar e construir
+## 10. Executar, testar e construir
 
-### 11.1 Requisitos
+### 10.1 Requisitos
 
 - Node.js compatível com a versão usada na CI (Node 24).
 - npm.
@@ -627,7 +600,7 @@ As migrations devem ser aplicadas na ordem disponível:
 
 Não existem arquivos 0010 e 0011 no diretório de migrations deste snapshot; não se deve presumir seu conteúdo. A migration 0013 deve estar aplicada antes de executar código que consulte as colunas e tabelas adicionadas por ela.
 
-## 12. CI e estratégia de testes
+## 11. CI e estratégia de testes
 
 O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes para main e pi-pipeline. Ele usa Node 24 e executa:
 1. Checkout.
@@ -639,7 +612,7 @@ O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes
 7. Auditoria npm do dashboard (também continue-on-error).
 8. Testes do dashboard.
 
-### 12.1 Cobertura por conjunto de testes
+### 11.1 Cobertura por conjunto de testes
 
 | Arquivo(s) | Escopo principal |
 | --- | --- |
@@ -663,11 +636,10 @@ O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes
 | tests/emergency-mode.test.ts | Respostas em modo emergencial de economia de leituras D1. |
 | tests/example-db-script.test.mjs | Cache, hash, importação isolada e segurança do sincronizador de exemplo. |
 | dashboard/src/currentReadings.test.ts | Filtros, timestamps e comparações dos cards atuais. |
-| dashboard/src/metrics.test.ts | Estatísticas de período, comparação entre estações e precipitação acumulada. |
 | dashboard/src/windRose.test.ts | Contagem e agrupamento da rosa dos ventos. |
 | dashboard/src/i18n.test.ts | Catálogos e tradução dinâmica dos textos. |
 
-## 13. Mapa do repositório
+## 12. Mapa do repositório
 
 ### Raiz
 
