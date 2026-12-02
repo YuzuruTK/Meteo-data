@@ -90,9 +90,10 @@ export interface DailyIndicatorRow {
 
 export interface StationAvailabilityRow {
   station_id: string;
-  created_at: string;
+  period_start: string;
   available_hours: number;
   total_hours: number;
+  days_with_data: number;
 }
 
 export interface DailyIndicatorResponse {

@@ -38,9 +38,10 @@ export interface DailyIndicatorRow {
 
 export interface StationAvailabilityRow {
   station_id: string;
-  created_at: string;
+  period_start: string;
   available_hours: number;
   total_hours: number;
+  days_with_data: number;
 }
 
 export interface DailyIndicatorResponse {
@@ -75,7 +76,7 @@ export async function getDailyIndicators(
   const todayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const endDay = utcDay(new Date(todayStart - DAY_MS));
   const startDay = utcDay(new Date(todayStart - INDICATOR_WINDOW_DAYS * DAY_MS));
-  const cacheKey = `indicators:v3:${startDay}:${endDay}:America-Sao_Paulo`;
+  const cacheKey = `indicators:v4:${startDay}:${endDay}:America-Sao_Paulo`;
 
   const cached = await db.prepare(
     `SELECT payload FROM dashboard_metrics_cache
@@ -116,18 +117,28 @@ export async function getDailyIndicators(
   ).bind(startDay, endDay).all<DailyIndicatorRow>();
 
   const availabilityResult = await db.prepare(
-    `SELECT
-       wl.id AS station_id,
-       wl.created_at,
+    `WITH station_periods AS (
+       SELECT
+         id AS station_id,
+         CASE
+           WHEN julianday(?) - julianday(created_at) < 35 THEN date(created_at)
+           ELSE ?
+         END AS period_start
+       FROM weather_locations
+     )
+     SELECT
+       p.station_id,
+       p.period_start,
        COALESCE(SUM(d.available_hour_count), 0) AS available_hours,
-       MAX(0, CAST((julianday(?) - julianday(wl.created_at)) * 24 AS INTEGER)) AS total_hours
-     FROM weather_locations wl
+       COUNT(d.day) AS days_with_data,
+       MAX(0, CAST((julianday(date(?, '-1 day', '+1 day')) - julianday(p.period_start)) * 24 AS INTEGER)) AS total_hours
+     FROM station_periods p
      LEFT JOIN weather_observations_daily d
-       ON d.location_id = wl.id
-      AND d.day >= substr(wl.created_at, 1, 10)
+       ON d.location_id = p.station_id
+      AND d.day >= p.period_start
       AND d.day <= ?
-     GROUP BY wl.id, wl.created_at`,
-  ).bind(new Date(todayStart).toISOString(), endDay).all<StationAvailabilityRow>();
+     GROUP BY p.station_id, p.period_start`,
+  ).bind(nowIso, startDay, new Date(todayStart).toISOString(), endDay).all<StationAvailabilityRow>();
 
   const payload: DailyIndicatorResponse = {
     rows: result.results ?? [],

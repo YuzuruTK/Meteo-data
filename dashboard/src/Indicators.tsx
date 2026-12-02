@@ -107,15 +107,19 @@ export default function Indicators({ stations, summaries }: Props) {
       const availabilityData = availabilityByStation.get(station.id);
       const availableHours = Number(availabilityData?.available_hours ?? 0);
       const totalHours = Number(availabilityData?.total_hours ?? 0);
-      const availability = totalHours > 0 ? Math.min(100, availableHours / totalHours * 100) : 0;
+      const hasHistory = totalHours > 0 && Number(availabilityData?.days_with_data ?? 0) > 0;
+      const availability = hasHistory ? Math.min(100, availableHours / totalHours * 100) : null;
       const latest = station.last_observed_at ?? summaryByStation.get(station.id)?.observed_at ?? null;
-      return { station, availability, health: healthFor(latest), latest, availableHours, totalHours, addedAt: availabilityData?.created_at ?? null };
+      return { station, availability, health: healthFor(latest), latest, availableHours, totalHours, hasHistory, periodStart: availabilityData?.period_start ?? null };
     });
     const sources = Array.from(new Set(stations.map((station) => station.source_id))).map((sourceId) => {
       const items = stationStats.filter((item) => item.station.source_id === sourceId);
       const online = items.filter((item) => item.health === "online").length;
       const delayed = items.filter((item) => item.health === "delayed").length;
-      const availability = items.length ? items.reduce((sum, item) => sum + item.availability, 0) / items.length : 0;
+      const measuredItems = items.filter((item) => item.availability !== null);
+      const availability = measuredItems.length
+        ? measuredItems.reduce((sum, item) => sum + (item.availability ?? 0), 0) / measuredItems.length
+        : null;
       const state: Health = online === items.length && items.length > 0 ? "online" : online + delayed > 0 ? "delayed" : "offline";
       return { sourceId, items, online, delayed, availability, state };
     });
@@ -174,24 +178,24 @@ export default function Indicators({ stations, summaries }: Props) {
   if (error) return <section className="indicators-page"><p className="error">{error}</p></section>;
 
   return <section className="indicators-page">
-    <div className="indicator-intro"><div><h2>Saúde operacional</h2><p>Disponibilidade calculada desde a data de inclusão de cada estação, considerando horas UTC completas.</p></div><span>Métricas ambientais: {data?.range.start_day} a {data?.range.end_day}</span></div>
+    <div className="indicator-intro"><div><h2>Saúde operacional</h2><p>Disponibilidade calculada nos últimos 30 dias; estações cadastradas há menos de 35 dias consideram somente o período desde sua inclusão.</p></div><span>Métricas ambientais: {data?.range.start_day} a {data?.range.end_day}</span></div>
     <div className="indicator-overview">
       <Metric label="Fontes monitoradas" value={String(health.sources.length)} detail={`${health.sources.filter(s => s.state === "online").length} funcionando agora`} />
       <Metric label="Estações monitoradas" value={String(stations.length)} detail={`${health.stationStats.filter(s => s.health === "online").length} recebendo dados`} />
-      <Metric label="Disponibilidade média" value={`${fmt(health.stationStats.length ? health.stationStats.reduce((s, x) => s + x.availability, 0) / health.stationStats.length : null)}%`} detail="Horas com ao menos uma observação desde a inclusão das estações" />
+      <Metric label="Disponibilidade média" value={`${fmt(health.stationStats.filter((x) => x.availability !== null).length ? health.stationStats.reduce((s, x) => s + (x.availability ?? 0), 0) / health.stationStats.filter((x) => x.availability !== null).length : null)}%`} detail="Média das estações com histórico no período considerado" />
     </div>
     <div className="indicator-section-heading"><h3>Fontes</h3><span>Estado atual e disponibilidade histórica</span></div>
     <div className="indicator-source-grid">
       {health.sources.map((source) => <article className="indicator-panel" key={source.sourceId}>
         <header><strong>{sourceLabel(source.sourceId)}</strong><span className={statusClass(source.state)}>{statusLabel(source.state)}</span></header>
-        <div className="indicator-source-availability"><strong>{fmt(source.availability)}%</strong><small>disponibilidade média</small></div>
-        <div className="indicator-progress"><span style={{ width: `${source.availability}%` }} /></div>
+        <div className="indicator-source-availability"><strong>{source.availability === null ? "—" : `${fmt(source.availability)}%`}</strong><small>disponibilidade média</small></div>
+        <div className="indicator-progress"><span style={{ width: `${source.availability ?? 0}%` }} /></div>
         <small>{source.online} online · {source.delayed} atrasada(s) · {source.items.length - source.online - source.delayed} offline</small>
       </article>)}
     </div>
     <div className="indicator-section-heading"><h3>Estações</h3><span>Online ≤ 15 min · atrasada entre 15 e 60 min · offline acima de 60 min</span></div>
-    <div className="indicator-table-wrap"><table className="indicator-table"><thead><tr><th>Estação</th><th>Fonte</th><th>Estado</th><th>Disponibilidade</th><th>Desde</th><th>Último dado</th></tr></thead><tbody>
-      {health.stationStats.map((item) => <tr key={item.station.id}><td>{item.station.name}</td><td>{sourceLabel(item.station.source_id)}</td><td><span className={statusClass(item.health)}>{statusLabel(item.health)}</span></td><td>{item.totalHours > 0 ? `${fmt(item.availability)}%` : "—"}</td><td>{item.addedAt ? new Date(item.addedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</td><td>{item.latest ? new Date(timestamp(item.latest)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "Sem registros"}</td></tr>)}
+    <div className="indicator-table-wrap"><table className="indicator-table"><thead><tr><th>Estação</th><th>Fonte</th><th>Estado</th><th>Disponibilidade</th><th>Período</th><th>Último dado</th></tr></thead><tbody>
+      {health.stationStats.map((item) => <tr key={item.station.id}><td>{item.station.name}</td><td>{sourceLabel(item.station.source_id)}</td><td><span className={statusClass(item.health)}>{statusLabel(item.health)}</span></td><td>{item.availability !== null ? `${fmt(item.availability)}%` : "Sem histórico"}</td><td>{item.hasHistory && item.periodStart ? `${new Date(`${item.periodStart}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} – ${data?.range.end_day ? new Date(`${data.range.end_day}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}` : "—"}</td><td>{item.latest ? new Date(timestamp(item.latest)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "Sem registros"}</td></tr>)}
     </tbody></table></div>
 
     <div className="indicator-intro indicator-environment-intro"><div><h2>Métricas ambientais</h2><p>Análise exploratória das observações históricas; não representa previsão nem causalidade.</p></div><span>Dados observados</span></div>
