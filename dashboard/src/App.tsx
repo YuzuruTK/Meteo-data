@@ -269,12 +269,7 @@ export default function App() {
             {activeTab === "indicators" && <Indicators stations={stations} summaries={currentSummaries} />}
             {activeTab === "current" && (
         <section className="summary current-section" aria-label="Latest readings">
-          <CurrentReadings
-            stations={stations}
-            summaries={currentSummaries}
-            loading={currentLoading}
-            error={currentError}
-          />
+          <NotificationSettings onError={setError} />
           <section className="source-selector source-selector-compact" aria-label="Sources and stations">
             <div className="source-selector-title">
               <div><h3>Sources and stations</h3><span>Choose which station series appear in the charts</span></div>
@@ -309,7 +304,12 @@ export default function App() {
               })}
             </div>
           </section>
-          <NotificationSettings onError={setError} />
+          <CurrentReadings
+            stations={stations}
+            summaries={currentSummaries}
+            loading={currentLoading}
+            error={currentError}
+          />
         </section>
             )}
             {activeTab === "visualizations" && (
