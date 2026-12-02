@@ -71,6 +71,7 @@ describe("daily indicators read model", () => {
     expect(availabilitySql).toContain("d.day >= p.period_start");
     expect(availabilitySql).toContain("COUNT(d.day) AS days_with_data");
     expect(availabilitySql).not.toContain("FROM weather_observations ");
+    expect(db.cache?.cache_key).toContain("indicators:v4:");
     expect(response.cache_ttl_seconds).toBe(900);
     expect(db.statements.some((sql) => sql.includes("FROM weather_observations_daily"))).toBe(true);
     expect(db.statements.some((sql) => sql.includes("FROM weather_observations "))).toBe(false);
