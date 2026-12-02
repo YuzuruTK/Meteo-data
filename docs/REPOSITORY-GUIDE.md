@@ -784,27 +784,25 @@ Documentação técnica complementar:
 
 sync-example-db.mjs cria/atualiza uma cópia local isolada de tabelas meteorológicas exportadas do D1 remoto, com cache por idade/hash e importação por diretório candidato.
 
-## 14. Limitações e fronteiras conhecidas
+## 13. Limitações e fronteiras conhecidas
 
-1. **Fontes atuais:** o JSON ativo deste snapshot configura Weather.com PWS e Open-Meteo Current para quatro localidades. O código é genérico, mas integração com outros provedores depende de mapear payload, unidades, timestamp e identificadores.
-2. **Dados atuais não consolidados:** o endpoint /api/summary devolve a última observação de cada fonte/estação separadamente. O módulo de valor efetivo existe, mas não está conectado ao endpoint/tela atual.
-3. **Desvio percentual não é desvio padrão:** os percentuais dos cards atuais são diferença relativa à média aritmética das estações visíveis da mesma fonte. Não calculam variância ou desvio padrão.
-4. **Comparação de período não está montada:** PeriodComparison.tsx e seus helpers existem, mas App.tsx não os apresenta.
-5. **Comparação de qualidade é API-only:** o endpoint existe, mas não há tela dedicada na navegação atual.
-6. **Alerta de início de chuva é legado:** há código e tabela de estado, mas o Worker ativo não invoca essa rotina.
-7. **Direção do vento:** a média aritmética simples no rollup horário não é circularmente correta.
-8. **Precipitação do Open-Meteo:** a coluna canônica de precipitação pode representar semânticas diferentes entre fontes; o helper de acumulado baseado em contador cumulativo é específico da fonte Weather.com e evita assumir que o valor por intervalo do Open-Meteo é contador.
-9. **Precipitação acumulada em janelas longas:** o endpoint de amostras brutas é limitado a janelas de até 48 horas; a implementação de comparação de período prevê estimativa baseada em taxa horária em períodos maiores, caso o componente seja integrado.
-10. **Previsão:** usa coordenadas fixas da estação principal de Ijuí; não é uma previsão individual por estação e não é armazenada historicamente.
-11. **Indicadores:** disponibilidade é cobertura horária (ao menos uma amostra por hora), e não uptime real por minuto. Os indicadores usam dias UTC completos.
-12. **Estado Offline difere entre telas:** cards atuais usam atraso acima de 15 minutos para sinalizar Offline; Indicadores usa faixa Delayed até 60 minutos.
-13. **Sem autenticação de usuário:** os endpoints de inscrição push são anônimos e identificados pelo endpoint do navegador; a proteção do acionamento manual/teste usa segredo compartilhado.
-14. **Limite de consulta histórica:** o backend limita janelas a 30 dias.
-15. **Retenção:** rollups horários expiram após 180 dias, mas observações brutas e rollups diários são mantidos pela rotina atual.
+1. **Fontes atuais:** o JSON ativo deste snapshot configura Weather.com PWS e Open-Meteo Current para quatro localidades. O código é genérico, mas novos provedores exigem mapear payload, unidades, timestamp e identificadores.
+2. **Dados atuais:** /api/summary devolve a última observação de cada fonte/estação separadamente. O painel Dados compartilhados agrega localmente as leituras visíveis de todas as fontes selecionadas; os cards individuais permanecem específicos por fonte.
+3. **Comparações diferentes:** o resumo global apresenta média, mínimo e máximo das leituras disponíveis; a comparação percentual nos cards usa a média das estações selecionadas da mesma fonte. Nenhuma dessas métricas é desvio padrão estatístico.
+4. **Comparação de qualidade:** /api/quality/comparisons é uma API disponível para comparar fontes, mas não há tela dedicada na navegação atual.
+5. **Schema legado:** weather_alert_state e dashboard_summary permanecem no histórico do banco, mas não são usados pelos fluxos atuais. Não remover migrations já aplicadas; qualquer limpeza de tabelas exige nova migration e avaliação dos ambientes existentes.
+6. **Direção do vento:** a média aritmética simples no rollup horário não é circularmente correta.
+7. **Precipitação do Open-Meteo:** a coluna canônica de precipitação pode representar semânticas diferentes entre fontes; o acumulado baseado em contador cumulativo é específico da fonte Weather.com.
+8. **Previsão:** usa coordenadas fixas da estação principal de Ijuí; não é uma previsão individual por estação e não é armazenada historicamente.
+9. **Indicadores:** disponibilidade é cobertura horária (ao menos uma amostra por hora), e não uptime real por minuto. Os indicadores usam dias UTC completos.
+10. **Estado Offline difere entre telas:** cards atuais usam atraso acima de 15 minutos para sinalizar Offline; Indicadores usa faixa Delayed até 60 minutos.
+11. **Sem autenticação de usuário:** os endpoints de inscrição push são anônimos e identificados pelo endpoint do navegador; a proteção do acionamento manual/teste usa segredo compartilhado.
+12. **Limite de consulta histórica:** o backend limita janelas a 30 dias.
+13. **Retenção:** rollups horários expiram após 180 dias, mas observações brutas e rollups diários são mantidos pela rotina atual.
 
-## 15. Fluxos operacionais resumidos
+## 14. Fluxos operacionais resumidos
 
-### 15.1 Adicionar uma nova fonte
+### 14.1 Adicionar uma nova fonte
 
 1. Identificar endpoint, autenticação, rate limits e payload do provedor.
 2. Adicionar uma entrada em src/config/weather-sources.json.
@@ -818,7 +816,7 @@ sync-example-db.mjs cria/atualiza uma cópia local isolada de tabelas meteoroló
 
 Guia detalhado: [ADDING-AN-API.md](ADDING-AN-API.md).
 
-### 15.2 Adicionar uma localidade a uma fonte
+### 14.2 Adicionar uma localidade a uma fonte
 
 1. Incluir ID único, nome, identificador externo e coordenadas na fonte.
 2. Fornecer todos os valores exigidos por location_param ou location_params.
@@ -827,7 +825,7 @@ Guia detalhado: [ADDING-AN-API.md](ADDING-AN-API.md).
 
 Guia detalhado: [ADDING-A-LOCATION.md](ADDING-A-LOCATION.md).
 
-### 15.3 Investigar falha de coleta
+### 14.3 Investigar falha de coleta
 
 1. Consultar collector_runs para o status e os contadores da execução.
 2. Consultar collector_requests pelo run_id para localizar fonte/local, status HTTP, duração e erro.
@@ -835,7 +833,7 @@ Guia detalhado: [ADDING-A-LOCATION.md](ADDING-A-LOCATION.md).
 4. Conferir se a observação entrou na tabela bruta e se a projeção de último estado foi atualizada.
 5. Conferir logs do Worker; falha de atualização de rollup é best effort e pode ser corrigida pelo reparo horário.
 
-### 15.4 Investigar estação atrasada/offline
+### 14.4 Investigar estação atrasada/offline
 
 1. Conferir weather_locations e latest_weather_observations.
 2. Verificar observed_at mais recente e comparar com o limite de 15 min dos cards.
@@ -843,7 +841,7 @@ Guia detalhado: [ADDING-A-LOCATION.md](ADDING-A-LOCATION.md).
 4. Para alerta operacional, verificar operational_alert_state, que controla falhas consecutivas e transições após três ciclos.
 5. Distinguir atraso de leitura da classificação de alerta: o card pode indicar Offline antes de o alerta operacional ser disparado.
 
-### 15.5 Alterar schema
+### 14.5 Alterar schema
 
 1. Criar novo arquivo SQL sequencial em migrations/.
 2. Atualizar tipos e queries que dependem da estrutura.
@@ -854,7 +852,7 @@ Guia detalhado: [ADDING-A-LOCATION.md](ADDING-A-LOCATION.md).
 
 Guia detalhado: [MIGRATIONS.md](MIGRATIONS.md).
 
-## 16. Critério para manter esta documentação
+## 15. Critério para manter esta documentação
 
 Ao alterar o repositório, atualizar este guia quando mudar algum destes itens:
 - Pipeline de coleta, normalização ou configuração de fonte.
