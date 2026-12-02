@@ -1,6 +1,7 @@
 import type { CurrentSummary, Station } from "./types";
 import {
   formatDeviationPercent,
+  getDeviationTone,
   formatObservedAt,
   formatWindDirection,
   getDeviationFromMeanPercent,
@@ -184,7 +185,7 @@ export default function CurrentReadings({ stations, summaries, loading, error, v
                                       <span>{formatMetric(metric.key, metric.value, metric.decimals, metric.unit)}</span>
                                       {deviation !== null && (
                                         <small
-                                          className="current-reading-deviation"
+                                          className={`current-reading-deviation is-${getDeviationTone(deviation)}`}
                                           title="Deviation from the same source average"
                                         >
                                           {formatDeviationPercent(deviation, locale)}
