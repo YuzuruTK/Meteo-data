@@ -220,6 +220,8 @@ describe("MutationObserver integration", () => {
 describe("current readings and notification localization", () => {
   const currentScreenStrings = [
     "Indicators", "Current readings", "Visualizations", "Weather monitoring",
+    "Analysis period", "All charts below use the selected interval.", "Currently applied",
+    "Time period", "Dates use America/Sao_Paulo time · maximum range: 30 days.",
     "Main navigation", "Sources and stations",
     "Choose which station series appear in the charts", "All sources", "No sources",
     "All stations", "No stations", "Active", "Disabled", "stations selected",
