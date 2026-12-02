@@ -793,7 +793,7 @@ sync-example-db.mjs cria/atualiza uma cópia local isolada de tabelas meteoroló
 6. **Direção do vento:** a média aritmética simples no rollup horário não é circularmente correta.
 7. **Precipitação do Open-Meteo:** a coluna canônica de precipitação pode representar semânticas diferentes entre fontes; o acumulado baseado em contador cumulativo é específico da fonte Weather.com.
 8. **Previsão:** usa coordenadas fixas da estação principal de Ijuí; não é uma previsão individual por estação e não é armazenada historicamente.
-9. **Indicadores:** disponibilidade é cobertura horária (ao menos uma amostra por hora), e não uptime real por minuto. Os indicadores usam dias UTC completos.
+9. **Indicadores:** disponibilidade é cobertura horária (ao menos uma amostra por hora), e não uptime real por minuto. A disponibilidade usa dias/horas UTC completos desde a inclusão da estação; as demais métricas ambientais continuam limitadas aos últimos 30 dias completos.
 10. **Estado Offline difere entre telas:** cards atuais usam atraso acima de 15 minutos para sinalizar Offline; Indicadores usa faixa Delayed até 60 minutos.
 11. **Sem autenticação de usuário:** os endpoints de inscrição push são anônimos e identificados pelo endpoint do navegador; a proteção do acionamento manual/teste usa segredo compartilhado.
 12. **Limite de consulta histórica:** o backend limita janelas a 30 dias.
