@@ -333,9 +333,12 @@ Funcionalidades apresentadas:
 A área de Dados Atuais exibe, nesta ordem:
 1. Configuração de Notificações.
 2. Seletor compartilhado de fontes e estações.
-3. Cards de leituras atuais agrupados por fonte.
+3. Dados compartilhados (resumo estatístico geral).
+4. Dados das estações (cards individuais).
 
-Cada card corresponde a uma estação dentro de uma fonte. O card mostra os valores da última observação persistida daquela combinação. Fontes diferentes não são combinadas; valores nulos não são preenchidos por medições anteriores.
+A seção **Dados compartilhados** agrega as leituras atuais visíveis de todas as fontes selecionadas em um único conjunto, sem separar os resultados por provedor. Para cada variável, apresenta média, mínima, máxima e quantidade de leituras consideradas. O cálculo é feito no navegador sobre os resumos atuais recebidos da API; não consulta histórico nem grava valores consolidados no D1. Os filtros de fonte e estação são aplicados antes do cálculo, portanto qualquer alteração na seleção recalcula as estatísticas com os valores restantes. Valores ausentes ou não numéricos são ignorados e uma variável só é exibida quando há pelo menos duas leituras válidas.
+
+Cada card da seção **Dados das estações** corresponde a uma estação dentro de uma fonte. O card mostra exclusivamente os valores da última observação persistida daquela combinação. Fontes diferentes continuam independentes nos cards; valores nulos não são preenchidos por medições anteriores.
 
 Métricas apresentadas quando disponíveis:
 - Temperatura.
@@ -353,11 +356,11 @@ Nebulosidade e visibilidade não são exibidas nos cards atuais.
 
 **Comparação percentual nos cards:** para cada métrica, é calculada a média aritmética dos valores efetivamente visíveis entre as estações selecionadas da mesma fonte. Cada estação mostra seu desvio percentual em relação a essa média. Valores ausentes são excluídos, a comparação exige ao menos duas leituras válidas e o percentual não é exibido quando a média é zero. Direção do vento não é promediada por ser circular. A apresentação usa verde para valores positivos/acima da média, vermelho para negativos/abaixo e estilo neutro para igualdade.
 
-> Esse cálculo é desvio percentual em relação à média aritmética. Não é desvio padrão estatístico (standard deviation).
+> Esse cálculo é desvio percentual em relação à média aritmética. Não é desvio padrão estatístico (standard deviation). Essa comparação por fonte é independente da seção Dados compartilhados, que combina todas as fontes selecionadas.
 
 O horário da observação é mostrado uma vez quando todas as observações visíveis compartilham o mesmo timestamp; caso contrário, é exibido em cada card. Estados visuais de estação incluem Offline e No data. A lista de estações considera atraso após 15 minutos; por isso o rótulo Offline dos cards pode aparecer antes do estado Offline da tela Indicadores, que só ocorre após 60 minutos.
 
-A consulta de estações e resumos atuais é atualizada a cada cinco minutos enquanto o dashboard está visível e imediatamente quando o usuário retorna à página.
+A consulta de estações e resumos atuais é atualizada a cada cinco minutos enquanto o dashboard está visível e imediatamente quando o usuário retorna à página. A seção Dados compartilhados é recalculada localmente a partir desses resumos e dos filtros ativos; não dispara uma consulta adicional.
 
 ### 6.4 Seletor de fontes e estações
 
@@ -528,11 +531,11 @@ Para evitar confusão entre arquivo existente e funcionalidade efetivamente util
 
 | Recurso | Situação no snapshot |
 | --- | --- |
-| src/db/effective-current.ts | Implementa uma política de escolha de valor efetivo entre Weather.com e Open-Meteo, com prioridade, idade máxima e limites físicos, mas não é chamado pelo handler atual de /api/summary. |
-| dashboard/src/PeriodComparison.tsx e dashboard/src/metrics.ts | Implementam comparação de período, mas não são montados/importados por App.tsx. |
+| src/db/effective-current.ts | Implementa uma política antiga de escolha de valor efetivo entre fontes, mas não é importado pelo fluxo ativo. Manter apenas se houver interesse em preservar essa implementação histórica; sua remoção deve incluir tipos e testes associados. |
+| dashboard/src/PeriodComparison.tsx e dashboard/src/metrics.ts | Implementam comparação histórica por estação, mas não são montados/importados por App.tsx. Não confundir com a comparação percentual atual dos cards, que possui implementação própria. |
 | src/push/rain.ts e src/push/alerts.ts | Implementam transição seca→chuva, mas runRainAlerts não é chamado pelo Worker atual. |
 | weather_alert_state | Tabela do fluxo legado de início de chuva; não é usada pelo caminho ativo de alertas operacionais/de previsão. |
-| dashboard_summary | Tabela criada por migration antiga; o resumo atual é lido de latest_weather_observations. |
+| dashboard_summary | Tabela criada por migration antiga; o resumo atual é lido de latest_weather_observations. Não remover retroativamente de migrations aplicadas; eventual remoção exige nova migration após conferir scripts e ambientes antigos. |
 | /api/quality/comparisons | Endpoint backend implementado para comparação cruzada; não há uma tela própria na navegação do dashboard atual. |
 
 ## 10. Configuração, segredos e operação
