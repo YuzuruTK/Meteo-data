@@ -535,3 +535,25 @@ td:last-child, th:last-child { text-align: right; }
 .visualization-period-hint{margin:0;color:#7b8794;font-size:.72rem}
 .visualization-period-error{margin:0;color:#b42318;font-size:.78rem;font-weight:600}
 @media(max-width:760px){.visualization-period{padding:13px}.visualization-period-active{width:100%}.visualization-period-controls{align-items:stretch}.visualization-period-controls label,.visualization-period-controls select,.visualization-period-controls input,.visualization-period-controls button{width:100%;min-width:0}}
+
+/* Shared, cross-station current measurements. */
+.current-shared-section{margin:0 0 24px;padding:16px;border:1px solid #d9e0e7;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(16,42,67,.04)}
+.current-shared-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+.current-shared-heading h2{margin:0;color:#1f2933;font-size:1.2rem}
+.current-shared-heading p{margin:5px 0 0;color:#7b8794;font-size:.78rem;line-height:1.45}
+.current-shared-source+.current-shared-source{margin-top:18px;padding-top:16px;border-top:1px solid #e8edf2}
+.current-shared-source>header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.current-shared-source>header h3{margin:0;color:#334e68;font-size:.92rem}
+.current-shared-source>header span,.current-shared-card-heading span{color:#8793a0;font-size:.7rem}
+.current-shared-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.current-shared-card{min-width:0;padding:12px;border:1px solid #e6ebf0;border-radius:9px;background:#fbfcfd}
+.current-shared-card-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
+.current-shared-card-heading h4{margin:0;color:#52606d;font-size:.82rem}
+.current-shared-stat,.current-shared-extremes>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.current-shared-stat span,.current-shared-extremes span{color:#7b8794;font-size:.7rem}
+.current-shared-stat strong{color:#1f2933;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.current-shared-extremes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid #e8edf2}
+.current-shared-extremes strong{color:#52606d;font-size:.82rem;font-variant-numeric:tabular-nums}
+.current-shared-empty{margin:0;color:#7b8794;font-size:.8rem}
+@media(max-width:600px){.current-shared-section{padding:12px}.current-shared-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.current-shared-card{padding:10px}}
+@media(max-width:380px){.current-shared-grid{grid-template-columns:minmax(0,1fr)}}
