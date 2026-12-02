@@ -159,7 +159,7 @@ export const es = {
   "Active": "Activa",
   "Disabled": "Desactivada",
   "stations selected": "estaciones seleccionadas",
-  "Percentages show each value's deviation from the average of the same metric among stations from that source.": "El registro guardado más reciente de cada fuente y estación. Los valores se mantienen separados por fuente.",
+  "Percentages show each value's deviation from the average of the same metric among stations from that source.": "Los porcentajes indican cuánto está cada valor por encima o por debajo del promedio de la misma métrica entre las estaciones visibles de la misma fuente.",
   "All observations": "Todas las observaciones",
   "Observation time is shown on each station": "La hora de observación se muestra en cada estación",
   "Loading latest observations…": "Cargando las observaciones más recientes…",
