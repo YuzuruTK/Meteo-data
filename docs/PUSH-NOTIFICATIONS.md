@@ -15,7 +15,7 @@ migrations/0006_forecast_alert_state.sql
 migrations/0012_operational_alert_state.sql`)
 
 - `push_subscriptions` — `endpoint` (PK), `p256dh`, `auth`, `created_at`.
-- `weather_alert_state` — legacy rain-transition state retained for compatibility.
+- `weather_alert_state` — legacy rain-transition table retained in the migration history; no active code reads or writes it.
 - `weather_forecast_alert_state` — one deduplication row per forecast alert category.
 - `operational_alert_state` — source/station consecutive failures and online/offline state.
 
@@ -62,9 +62,9 @@ Keys are read from the environment at runtime — they are **never** hardcoded.
 src/push/
   api.ts            HTTP handlers for subscribe/unsubscribe/public-key
   subscriptions.ts  D1 persistence for push_subscriptions
-  send.ts           delivery via web-push-neo + 404/410 cleanup
-  rain.ts           dry->wet detection + message building
-  alerts.ts         orchestrates rain detection + sending
+  send.ts           VAPID options + delivery via web-push-neo + 404/410 cleanup
+  operational.ts    source/station outage and recovery alerts
+  forecast.ts       forecast thresholds and alert deduplication
   vapid.ts          base64url helpers for key handling
 dashboard/
   public/sw.js      Service Worker (push + notification click)
@@ -76,7 +76,7 @@ migrations/0002_push_subscriptions.sql
 ## Local / Android testing notes
 
 - **Localhost**: push requires a secure context. Use `https://localhost` or Wrangler's dev preview URL. Push *delivery* to a real push service needs the deployed origin, but the subscribe flow and UI can be tested locally.
-- **Android Chrome**: Open the deployed URL, allow notifications, tap **Subscribe**, then add the site to the home screen (PWA). Rain-start notifications will appear even when the site is closed.
+- **Android Chrome**: Open the deployed URL, allow notifications, tap **Subscribe**, then add the site to the home screen (PWA). Forecast and collection-health alerts can appear even when the site is closed.
 - Notifications identify the affected forecast metric or source/station and include recovery messages when collection resumes.
 
 ## Android troubleshooting ("Registration failed - push service error")

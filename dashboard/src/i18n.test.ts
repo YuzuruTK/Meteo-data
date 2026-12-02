@@ -4,6 +4,7 @@ import {
   detectLocale,
   startObserver,
   translateValue,
+  resources,
 } from "./i18n";
 
 const STORAGE_KEY = "meteo-data-locale";
@@ -215,3 +216,49 @@ describe("MutationObserver integration", () => {
   });
 });
 
+
+describe("current readings and notification localization", () => {
+  const currentScreenStrings = [
+    "Indicators", "Current readings", "Visualizations", "Weather monitoring",
+    "Analysis period", "All charts below use the selected interval.", "Currently applied",
+    "Time period", "Dates use America/Sao_Paulo time · maximum range: 30 days.",
+    "Main navigation", "Sources and stations",
+    "Choose which station series appear in the charts", "All sources", "No sources",
+    "All stations", "No stations", "Active", "Disabled", "stations selected",
+    "Percentages show each value's deviation from the average of the same metric among stations from that source.",
+    "All observations", "Observation time is shown on each station",
+    "Loading latest observations…", "No observations have been received yet.",
+    "Offline", "Stale data", "Latest data", "No data", "Observed", "Reading summary",
+    "Deviation from the same source average",
+    "The latest record contains no supported variables.", "Latest record", "values unavailable",
+    "No observation has been received for this station.",
+    "Low temperature", "High temperature", "Mild temperature", "Dry air",
+    "High humidity", "Moderate humidity", "Precipitation detected", "No precipitation detected",
+    "Strong winds", "Moderate winds", "Light winds", "Low UV", "Moderate UV", "High UV",
+    "Very high UV", "Extreme UV", "Weather alerts",
+    "Browser notifications for important forecast changes and source availability.",
+    "Enabled", "Checking", "Not requested", "Browser permission", "Subscription",
+    "Checking this browser…", "Receiving alerts on this browser",
+    "No account is required. You can disable alerts at any time.",
+    "Disabling…", "Disable alerts", "Enabling…", "Enable alerts",
+    "Notifications are blocked by the browser. Change the site permission in your browser settings to enable them.",
+    "Could not enable notifications. Check browser permissions and try again.",
+    "Could not disable notifications. Please try again.",
+    "Could not load the latest readings. Please try again.",
+    "Could not load the station list. Please try again.",
+    "Could not load historical chart data. Please try again.",
+    "Could not load the forecast. Please try again.",
+    "Precipitation", "Open-Meteo · model data",
+    "Push notifications are not supported in this browser.", "Allowed", "Blocked", "Unavailable",
+  ];
+
+  it.each(["pt-BR", "en", "es"] as const)("has complete current-screen copy for %s", (locale) => {
+    for (const source of currentScreenStrings) {
+      expect(resources[locale][source], `Missing ${locale} translation for: ${source}`).toBeDefined();
+      if (locale !== "en") {
+        expect(translateValue(source, locale), `Untranslated ${locale} text: ${source}`).not.toBe(source);
+      }
+    }
+  });
+
+});

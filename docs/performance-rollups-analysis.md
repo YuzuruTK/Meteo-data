@@ -1,16 +1,6 @@
-# Performance Rollups — Baseline Analysis
+# Performance Rollups — Historical Baseline Analysis
 
-> **Implementation update (2026-12-01, PR #22):** the discovery tables and cost estimates below document the original baseline and should be read as historical measurements, not the current read path. The current implementation now:
->
-> - uses `latest_weather_observations` as the sole current-state read model for `/api/stations`, `/api/summary` and effective current values; `dashboard_summary` is a legacy table and is no longer written;
-> - consumes `weather_observations_daily` in `GET /api/indicators`, at most 30 completed-day rows per configured station;
-> - stores Pearson sufficient statistics and hourly solar/UV profiles in hourly/daily rollups;
-> - caches the indicator payload in `dashboard_metrics_cache` for 15 minutes;
-> - keeps raw observations for high-resolution charts and cumulative precipitation samples, rather than using them for the indicator dashboard.
->
-> Migration `0013_dashboard_indicator_analytics.sql` adds these columns/tables and backfills the most recent 35 days. Apply it before deploying the Worker version that uses the new schema.
-
-# Performance Analysis — Observation Rollup System
+> Este documento preserva a investigação e a proposta originais de otimização. Os números, fluxos e propostas abaixo são históricos e não devem ser usados como descrição do caminho atual. Para a arquitetura vigente, consulte [REPOSITORY-GUIDE.md](REPOSITORY-GUIDE.md).
 
 **Date:** 2026-02-09
 **Scope:** Full architectural review of the aggregation pipeline (`scheduled()` → collection → rollups → dashboard summary → alerts → forecasts) with a proposed incremental design.

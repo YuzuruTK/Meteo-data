@@ -367,9 +367,10 @@ describe("dashboard summary API", () => {
     const res = await handleApi(req, db as unknown as D1Database);
     expect(res).not.toBeNull();
     expect(res!.status).toBe(200);
-    const body = (await res!.json()) as { summaries: Row[] };
+    const body = (await res!.json()) as { summaries: Row[]; effective_current?: unknown };
     expect(body.summaries).toHaveLength(1);
     expect(body.summaries[0]?.station_name).toBe("Ijuí");
+    expect(body).not.toHaveProperty("effective_current");
   });
 });
 

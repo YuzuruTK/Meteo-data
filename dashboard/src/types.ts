@@ -88,8 +88,16 @@ export interface DailyIndicatorRow {
   uv_hourly_profile_json: string;
 }
 
+export interface StationAvailabilityRow {
+  station_id: string;
+  created_at: string;
+  available_hours: number;
+  total_hours: number;
+}
+
 export interface DailyIndicatorResponse {
   rows: DailyIndicatorRow[];
+  availability: StationAvailabilityRow[];
   generated_at: string;
   range: { days: number; start_day: string; end_day: string };
   cache_ttl_seconds: number;
