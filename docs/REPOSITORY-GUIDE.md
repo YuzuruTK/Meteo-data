@@ -2,7 +2,7 @@
 
 > Documentação funcional e técnica do repositório: arquitetura, fluxos de execução, funcionalidades, persistência, rotas, configuração, testes e limitações conhecidas.
 >
-> **Base analisada:** branch **feat/current-readings-notification-ui**, commit **ec3aee069fcd90c5659482095c1320a96df1ccdd**. Este guia descreve o código existente nesse snapshot; alterações posteriores podem modificar o comportamento.
+> **Base analisada:** branch **feat/current-readings-notification-ui**, commit **2f502edef348fcc27604daf6f6f33fa1c2d39020**. Este guia descreve o código existente nesse snapshot; alterações posteriores podem modificar o comportamento.
 
 ## 1. Visão geral
 
