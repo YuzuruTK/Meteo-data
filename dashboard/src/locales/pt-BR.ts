@@ -218,12 +218,12 @@ export const ptBR = {
   "Could not load historical chart data. Please try again.": "Não foi possível carregar os dados históricos dos gráficos. Tente novamente.",
   "Could not load the forecast. Please try again.": "Não foi possível carregar a previsão do tempo. Tente novamente.",
   "Shared data": "Dados compartilhados",
-  "Summary of variables available in at least two visible station readings, grouped by source.": "Resumo das variáveis presentes em pelo menos duas medições visíveis, agrupadas por fonte.",
-  "Select at least two stations with shared measurements to see this summary.": "Selecione ao menos duas estações com medições em comum para visualizar este resumo.",
-  "measurements": "medições",
+  "readings": "leituras",
   "visible stations": "estações visíveis",
-  "Minimum": "Mínima",
-  "Maximum": "Máxima",
+  "Minimum": "Mín.",
+  "Maximum": "Máx.",
+  "Summary of variables shared by the visible stations, regardless of source. Filters recalculate these values.": "Resumo das variáveis compartilhadas entre as estações visíveis, independentemente da fonte. Os filtros recalculam esses valores.",
+  "Select at least two visible readings of a variable to see this summary.": "É necessário haver ao menos duas leituras visíveis de uma variável para exibir este resumo.",
 } as const;
 
 /**
