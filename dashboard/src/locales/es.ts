@@ -214,6 +214,13 @@ export const es = {
   "Open-Meteo · model data": "Open-Meteo · datos del modelo",
   "Could not load historical chart data. Please try again.": "No se pudieron cargar los datos históricos de los gráficos. Inténtalo de nuevo.",
   "Could not load the forecast. Please try again.": "No se pudo cargar el pronóstico del tiempo. Inténtalo de nuevo.",
+  "Shared data": "Datos compartidos",
+  "Summary of variables available in at least two visible station readings, grouped by source.": "Resumen de las variables presentes en al menos dos mediciones visibles, agrupadas por fuente.",
+  "Select at least two stations with shared measurements to see this summary.": "Selecciona al menos dos estaciones con mediciones compartidas para ver este resumen.",
+  "visible stations": "estaciones visibles",
+  "measurements": "mediciones",
+  "Minimum": "Mínimo",
+  "Maximum": "Máximo",
 } as const;
 
 /**
