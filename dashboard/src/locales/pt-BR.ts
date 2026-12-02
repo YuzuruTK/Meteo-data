@@ -162,7 +162,7 @@ export const ptBR = {
   "Active": "Ativa",
   "Disabled": "Desativada",
   "stations selected": "estações selecionadas",
-  "Percentages show each value's deviation from the average of the same metric among stations from that source.": "O registro mais recente salvo de cada fonte e estação. Os valores de cada fonte são mantidos separados.",
+  "Percentages show each value's deviation from the average of the same metric among stations from that source.": "Os percentuais indicam quanto cada valor está acima ou abaixo da média da mesma métrica entre as estações visíveis da mesma fonte.",
   "All observations": "Todas as observações",
   "Observation time is shown on each station": "O horário da observação é exibido em cada estação",
   "Loading latest observations…": "Carregando as observações mais recentes…",
