@@ -215,22 +215,6 @@ export default function App() {
       <div className="dashboard-main">
         <header className="header">
           <div><h1>Meteo Data Dashboard</h1><p className="page-subtitle">{activeTab === "indicators" ? "Indicators" : activeTab === "current" ? "Current readings" : "Visualizations"}</p></div>
-          {activeTab === "visualizations" && <div className="controls">
-            <label>Time period<select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>{HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-          </div>}
-        </header>
-        {activeTab === "visualizations" && rangePreset === "custom" && <div className="custom-range-controls">
-          <label>Start date<input type="date" value={customStartDate} max={customEndDate} onChange={(event) => setCustomStartDate(event.target.value)} /></label>
-          <label>End date<input type="date" value={customEndDate} min={customStartDate} max={localDateValue(new Date())} onChange={(event) => setCustomEndDate(event.target.value)} /></label>
-          <button type="button" onClick={() => {
-            if (!customStartDate || !customEndDate || customEndDate < customStartDate) { setRangeError("Choose a valid start and end date."); return; }
-            const next = dateRangeToUtc(customStartDate, customEndDate);
-            if (Date.parse(next.end) - Date.parse(next.start) > 30 * 24 * 60 * 60 * 1000) { setRangeError("The maximum selectable range is 30 days."); return; }
-            setRangeError(null); setAppliedRange(next);
-          }}>Apply range</button>
-          <span className="custom-range-hint">Dates use America/Sao_Paulo time · maximum range: 30 days.</span>
-        </div>}
-        {rangeError && activeTab === "visualizations" && <div className="error">{rangeError}</div>}
         {error && <div className="error">{error}</div>}
         {!data && !error && <div className="loading">Loading…</div>}
         {(data || currentSummaries.length > 0 || stations.length > 0) && (
@@ -260,6 +244,46 @@ export default function App() {
             )}
             {activeTab === "visualizations" && (
               <>
+                <section className="visualization-period" aria-labelledby="visualization-period-title">
+                  <div className="visualization-period-heading">
+                    <div>
+                      <h2 id="visualization-period-title">Analysis period</h2>
+                      <p>All charts below use the selected interval.</p>
+                    </div>
+                    <div className="visualization-period-active" aria-live="polite">
+                      <span>Currently applied</span>
+                      <strong>
+                        {appliedRange
+                          ? `${customStartDate} – ${customEndDate}`
+                          : rangePreset === "custom"
+                            ? "Last 24 hours"
+                            : HOUR_OPTIONS.find((option) => option.value === rangePreset)?.label ?? "Last 24 hours"}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="visualization-period-controls">
+                    <label>
+                      Time period
+                      <select value={rangePreset} onChange={(event) => { setRangePreset(event.target.value); setAppliedRange(null); setRangeError(null); }}>
+                        {HOUR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    </label>
+                    {rangePreset === "custom" && (
+                      <>
+                        <label>Start date<input type="date" value={customStartDate} max={customEndDate} onChange={(event) => setCustomStartDate(event.target.value)} /></label>
+                        <label>End date<input type="date" value={customEndDate} min={customStartDate} max={localDateValue(new Date())} onChange={(event) => setCustomEndDate(event.target.value)} /></label>
+                        <button type="button" onClick={() => {
+                          if (!customStartDate || !customEndDate || customEndDate < customStartDate) { setRangeError("Choose a valid start and end date."); return; }
+                          const next = dateRangeToUtc(customStartDate, customEndDate);
+                          if (Date.parse(next.end) - Date.parse(next.start) > 30 * 24 * 60 * 60 * 1000) { setRangeError("The maximum selectable range is 30 days."); return; }
+                          setRangeError(null); setAppliedRange(next);
+                        }}>Apply range</button>
+                      </>
+                    )}
+                  </div>
+                  <p className="visualization-period-hint">Dates use America/Sao_Paulo time · maximum range: 30 days.</p>
+                  {rangeError && <p className="visualization-period-error" role="alert">{rangeError}</p>}
+                </section>
                 <SourceStationSelector
                   stationsBySource={stationsBySource}
                   enabledSourceIds={enabledSourceIdSet}
