@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatObservedAt, formatWindDirection, getCurrentInsights, getSharedObservedAt } from "./currentReadings";
+import { formatDeviationPercent, formatObservedAt, formatWindDirection, getCurrentInsights, getDeviationFromMeanPercent, getMean, getSharedObservedAt } from "./currentReadings";
 import type { CurrentSummary } from "./types";
 
 const makeSummary = (overrides: Partial<CurrentSummary> = {}): CurrentSummary => ({
@@ -24,6 +24,21 @@ const makeSummary = (overrides: Partial<CurrentSummary> = {}): CurrentSummary =>
 });
 
 describe("current readings helpers", () => {
+  it("calculates a mean from the available finite values", () => {
+    expect(getMean([10, 20, 30, 40])).toBe(25);
+    expect(getMean([10, Number.NaN, 30])).toBe(20);
+    expect(getMean([])).toBeNull();
+  });
+
+  it("calculates signed percentage deviation from the source mean", () => {
+    expect(getDeviationFromMeanPercent(30, 24)).toBe(25);
+    expect(getDeviationFromMeanPercent(18, 24)).toBe(-25);
+    expect(getDeviationFromMeanPercent(24, 24)).toBe(0);
+    expect(getDeviationFromMeanPercent(10, 0)).toBeNull();
+    expect(formatDeviationPercent(12.34, "pt-BR")).toBe("+12,3%");
+    expect(formatDeviationPercent(-12.34, "en")).toBe("-12.3%");
+  });
+
   it("shows one shared timestamp only when every available record matches", () => {
     const timestamp = "2026-12-01T20:00:00.000Z";
     expect(getSharedObservedAt([makeSummary(), makeSummary({ location_id: "station-2" })])).toBe(timestamp);
