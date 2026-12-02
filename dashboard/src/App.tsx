@@ -7,7 +7,6 @@ import CurrentReadings from "./CurrentReadings";
 import SourceStationSelector from "./SourceStationSelector";
 import { fetchAggregates, fetchCurrentReadings, fetchStations } from "./api";
 import { fetchForecast } from "./forecast";
-import { sourceLabel } from "./source";
 import type { AggregateResponse, CurrentSummary, ForecastResponse, Station } from "./types";
 
 const HOUR_OPTIONS = [
@@ -57,7 +56,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   // Keep the selected station ID array stable when only last-observation
   // timestamps change during the five-minute status refresh. Otherwise the
-  // chart and precipitation effects would re-query historical data each time.
+  // chart request would run again even though the station inventory is unchanged.
   const stationSelectionKey = stations.map((station) => `${station.id}:${station.source_id}`).join("|");
   useEffect(() => {
     let cancelled = false;
