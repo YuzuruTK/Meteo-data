@@ -12,6 +12,8 @@
 
 # Performance Analysis — Observation Rollup System
 
+> **Historical design record:** this document preserves the original investigation and rollout proposal. Do not treat its old endpoint/read-path descriptions, row-read estimates, or proposed phases as current implementation instructions. For the current architecture and active dashboard behavior, use [REPOSITORY-GUIDE.md](REPOSITORY-GUIDE.md).
+
 **Date:** 2026-02-09
 **Scope:** Full architectural review of the aggregation pipeline (`scheduled()` → collection → rollups → dashboard summary → alerts → forecasts) with a proposed incremental design.
 **Status:** Analysis only. No production code was modified as part of this document.
