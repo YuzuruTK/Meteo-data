@@ -5,7 +5,7 @@ import { getDailyIndicators } from "../src/dashboard/indicators";
 class IndicatorsD1 {
   statements: string[] = [];
   cache: { cache_key: string; payload: string; generated_at: string; expires_at: string } | null = null;
-  availabilityRows = [{ station_id: "station-a", created_at: "2026-11-01T00:00:00.000Z", available_hours: 720, total_hours: 720 }];
+  availabilityRows = [{ station_id: "station-a", period_start: "2026-11-01", available_hours: 720, total_hours: 720, days_with_data: 30 }];
   dailyRows = [{
     station_id: "station-a",
     station_name: "Station A",
@@ -64,8 +64,13 @@ describe("daily indicators read model", () => {
     });
     expect(response.rows).toHaveLength(1);
     expect(response.rows[0]?.station_id).toBe("station-a");
-    expect(response.availability[0]).toMatchObject({ station_id: "station-a", available_hours: 720, total_hours: 720 });
-    expect(db.statements.some((sql) => sql.includes("wl.created_at"))).toBe(true);
+    expect(response.availability[0]).toMatchObject({ station_id: "station-a", period_start: "2026-11-01", available_hours: 720, total_hours: 720, days_with_data: 30 });
+    const availabilitySql = db.statements.find((sql) => sql.includes("SUM(d.available_hour_count)")) ?? "";
+    expect(availabilitySql).toContain("julianday(?) - julianday(created_at) < 35");
+    expect(availabilitySql).toContain("ELSE ?");
+    expect(availabilitySql).toContain("d.day >= p.period_start");
+    expect(availabilitySql).toContain("COUNT(d.day) AS days_with_data");
+    expect(availabilitySql).not.toContain("FROM weather_observations ");
     expect(response.cache_ttl_seconds).toBe(900);
     expect(db.statements.some((sql) => sql.includes("FROM weather_observations_daily"))).toBe(true);
     expect(db.statements.some((sql) => sql.includes("FROM weather_observations "))).toBe(false);
