@@ -1,5 +1,16 @@
 import type { CurrentSummary } from "./types";
 
+/** Apply the shared source and station selection to current-reading entries. */
+export function filterVisibleEntries<T extends { id: string; sourceId: string }>(
+  entries: T[],
+  visibleSourceIds: ReadonlySet<string>,
+  visibleStationIds: ReadonlySet<string>,
+): T[] {
+  return entries.filter((entry) =>
+    visibleSourceIds.has(entry.sourceId) && visibleStationIds.has(entry.id),
+  );
+}
+
 /** Arithmetic mean of the finite values actually available for a metric. */
 export function getMean(values: number[]): number | null {
   const finiteValues = values.filter(Number.isFinite);
