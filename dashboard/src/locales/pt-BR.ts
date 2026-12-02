@@ -162,7 +162,7 @@ export const ptBR = {
   "Observation time is shown on each station": "O horário da observação é exibido em cada estação",
   "Loading latest observations…": "Carregando as observações mais recentes…",
   "No observations have been received yet.": "Nenhuma observação foi recebida até o momento.",
-  "Offline": "Offline",
+  "Offline": "Fora do ar",
   "Deviation from the same source average": "Desvio em relação à média da mesma fonte",
   "Stale data": "Dados desatualizados",
   "Latest data": "Dados mais recentes",
