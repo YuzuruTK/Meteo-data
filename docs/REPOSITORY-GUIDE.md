@@ -684,7 +684,6 @@ O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes
 | rollups.ts | Atualização incremental, agregação horária/diária, reparo e retenção. |
 | runs.ts | Criação/finalização de execuções e log por request. |
 | comparisons.ts | Pareamento e comparação de observações de fontes diferentes. |
-| effective-current.ts | Resolvedor de valor efetivo entre fontes; não está conectado ao endpoint atual de resumo. |
 
 ### src/dashboard/
 
@@ -711,8 +710,7 @@ O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes
 | subscriptions.ts | Persistência e consulta de inscrições anônimas. |
 | send.ts | Envio em lote e limpeza de endpoints expirados. |
 | vapid.ts | Conversão/validação de chaves VAPID. |
-| alerts.ts | Contém runRainAlerts, legado de início de chuva, e buildPushSendOptions, helper VAPID usado pelo Worker ativo. |
-| rain.ts | Detecção de transição seca→chuva do fluxo legado. |
+| alerts.ts | Monta as opções VAPID utilizadas pelo Worker ativo. |
 | operational.ts | Detecção de falhas de fonte/estação e recuperação. |
 | forecast.ts | Regras de alerta de previsão e deduplicação. |
 
@@ -749,19 +747,17 @@ O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes
 | forecast.ts | Cliente não bloqueante do endpoint de previsão. |
 | push.ts | Registro do Service Worker e fluxo de inscrição/cancelamento push. |
 | currentReadings.ts | Helpers de filtros, médias, desvio percentual e formatação dos cards. |
-| metrics.ts | Helpers de estatísticas/comparação de período usados pelo módulo PeriodComparison existente. |
-| PeriodComparison.tsx | Tela/componente de comparação por período; não montado em App.tsx no snapshot atual. |
 | windRose.ts | Conversão de observações em contagens para a rosa dos ventos. |
 | source.ts | Rótulos legíveis das fontes. |
 | types.ts | Contratos de dados entre API e dashboard. |
 | echarts.d.ts | Declaração TypeScript do objeto global ECharts. |
 | index.css | Layout, responsividade e estilos dos componentes. |
 | test-setup.ts | Preparação do ambiente de teste frontend. |
-| currentReadings.test.ts, metrics.test.ts, windRose.test.ts, i18n.test.ts | Testes unitários do dashboard. |
+| currentReadings.test.ts, currentSharedData.test.ts, windRose.test.ts, i18n.test.ts | Testes unitários do dashboard. |
 
 ### migrations/
 
-As migrations versionam schema e backfills do D1. O histórico e a função de cada migration estão descritos na seção 11.5.
+As migrations versionam schema e backfills do D1. O histórico e a função de cada migration estão descritos na seção 10.5.
 
 ### tests/
 
