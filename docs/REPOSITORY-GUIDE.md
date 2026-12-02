@@ -708,9 +708,8 @@ O workflow **.github/workflows/ci.yml** é acionado em pull requests e em pushes
 | --- | --- |
 | api.ts | Rotas de chave pública, inscrição e cancelamento de inscrição. |
 | subscriptions.ts | Persistência e consulta de inscrições anônimas. |
-| send.ts | Envio em lote e limpeza de endpoints expirados. |
+| send.ts | Configuração das opções VAPID, envio em lote e limpeza de endpoints expirados. |
 | vapid.ts | Conversão/validação de chaves VAPID. |
-| alerts.ts | Monta as opções VAPID utilizadas pelo Worker ativo. |
 | operational.ts | Detecção de falhas de fonte/estação e recuperação. |
 | forecast.ts | Regras de alerta de previsão e deduplicação. |
 
